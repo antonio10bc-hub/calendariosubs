@@ -245,6 +245,8 @@ export const COPY = {
     toastAddedMonth: (name: string, month: string) => `${name} añadida en ${month}`,
     toastCleared: 'Suscripciones borradas',
     toastLinked: 'Nube vinculada y sincronizada',
+    toastSynced: (n: number) =>
+      n === 1 ? 'Sincronizado · 1 suscripción' : `Sincronizado · ${n} suscripciones`,
   },
   en: {
     appTitle: 'Calendario Subs',
@@ -411,5 +413,7 @@ export const COPY = {
     toastAddedMonth: (name: string, month: string) => `${name} added in ${month}`,
     toastCleared: 'Subscriptions cleared',
     toastLinked: 'Cloud linked and synced',
+    toastSynced: (n: number) =>
+      n === 1 ? 'Synced · 1 subscription' : `Synced · ${n} subscriptions`,
   },
 } as const

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, Info, LayoutGrid, SlidersHorizontal } from 'lucide-react'
+import { Check, Info, LayoutGrid, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import type { AppSettings, HeroDisplayMode, SortMode, Subscription } from './types'
 import { COPY, formatMoney, getMonthNames } from './i18n'
 import { createDefaultSubscriptions } from './data/defaults'
@@ -147,7 +147,7 @@ export function App() {
       nextSubs: Subscription[],
       nextSettings: AppSettings,
       targetId: string = syncIdRef.current
-    ) => {
+    ): Promise<{ ok: boolean; count?: number; offline?: boolean }> => {
       latestSubsRef.current = nextSubs
       latestSettingsRef.current = nextSettings
       persistLocal(nextSubs, nextSettings)
@@ -162,27 +162,34 @@ export function App() {
 
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         setSyncStatus('offline')
-        return
+        return { ok: false, offline: true }
       }
 
       setSyncStatus('syncing')
       try {
         const res = await pushCloudVault(targetId, nextSubs, nextSettings, optimisticTs)
-        if (seq !== pushSeqRef.current || targetId !== syncIdRef.current) return
+        if (seq !== pushSeqRef.current || targetId !== syncIdRef.current) {
+          return { ok: true, count: nextSubs.length }
+        }
         const serverTs =
           typeof res.updatedAt === 'number' && Number.isFinite(res.updatedAt)
             ? res.updatedAt
             : Date.now()
+        const count = typeof res.count === 'number' ? res.count : nextSubs.length
         localUpdatedAtRef.current = serverTs
         saveLocalUpdatedAt(serverTs)
         dirtyRef.current = false
         saveLocalDirty(false)
         setLastSyncedAt(serverTs)
-        setCloudSubCount(typeof res.count === 'number' ? res.count : nextSubs.length)
+        setCloudSubCount(count)
         setSyncStatus('synced')
+        return { ok: true, count }
       } catch {
-        if (seq !== pushSeqRef.current || targetId !== syncIdRef.current) return
-        setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error')
+        const offline = typeof navigator !== 'undefined' && !navigator.onLine
+        if (seq === pushSeqRef.current && targetId === syncIdRef.current) {
+          setSyncStatus(offline ? 'offline' : 'error')
+        }
+        return { ok: false, offline }
       }
     },
     [persistLocal]
@@ -190,16 +197,18 @@ export function App() {
 
   // Pull from cloud vault (reused on mount, tab focus, online, hashchange, and manual sync)
   const syncFromCloud = useCallback(
-    async (targetId: string, forceAdoptRemote = false) => {
+    async (
+      targetId: string,
+      forceAdoptRemote = false
+    ): Promise<{ ok: boolean; count?: number; offline?: boolean }> => {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         setSyncStatus('offline')
-        return
+        return { ok: false, offline: true }
       }
 
       // If this device has unpushed offline/local edits, flush them first unless explicitly adopting another vault
       if (!forceAdoptRemote && dirtyRef.current) {
-        await pushNow(latestSubsRef.current, latestSettingsRef.current, targetId)
-        return
+        return pushNow(latestSubsRef.current, latestSettingsRef.current, targetId)
       }
 
       const seqAtStart = pushSeqRef.current
@@ -207,7 +216,9 @@ export function App() {
       try {
         const remote = await pullCloudVault(targetId)
         // Bail if user switched vaults or made a new local edit while pull was in flight
-        if (targetId !== syncIdRef.current || pushSeqRef.current !== seqAtStart) return
+        if (targetId !== syncIdRef.current || pushSeqRef.current !== seqAtStart) {
+          return { ok: true, count: latestSubsRef.current.length }
+        }
 
         if (remote?.exists && Array.isArray(remote.subscriptions)) {
           const remoteTs = typeof remote.updatedAt === 'number' ? remote.updatedAt : 0
@@ -237,14 +248,17 @@ export function App() {
           setLastSyncedAt(remoteTs || Date.now())
           setCloudSubCount(remote.subscriptions.length)
           setSyncStatus('synced')
-          return
+          return { ok: true, count: remote.subscriptions.length }
         }
 
         // Vault does not exist in cloud yet -> push local snapshot so iPhone & Scriptable can read it immediately
-        await pushNow(latestSubsRef.current, latestSettingsRef.current, targetId)
+        return pushNow(latestSubsRef.current, latestSettingsRef.current, targetId)
       } catch {
-        if (targetId !== syncIdRef.current) return
-        setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error')
+        const offline = typeof navigator !== 'undefined' && !navigator.onLine
+        if (targetId === syncIdRef.current) {
+          setSyncStatus(offline ? 'offline' : 'error')
+        }
+        return { ok: false, offline }
       }
     },
     [persistLocal, pushNow]
@@ -314,6 +328,18 @@ export function App() {
   const handleEnsureSynced = useCallback(async () => {
     await pushNow(latestSubsRef.current, latestSettingsRef.current, syncIdRef.current)
   }, [pushNow])
+
+  const handleManualSync = useCallback(async () => {
+    const res = await syncFromCloud(syncIdRef.current, false)
+    const copy = COPY[latestSettingsRef.current.language]
+    if (res.ok) {
+      showToast(copy.toastSynced(res.count ?? latestSubsRef.current.length))
+    } else if (res.offline) {
+      showToast(copy.settings.syncStatus.offline)
+    } else {
+      showToast(copy.settings.syncStatus.error)
+    }
+  }, [syncFromCloud, showToast])
 
   const t = COPY[settings.language]
 
@@ -531,14 +557,41 @@ export function App() {
 
         {/* Minimal iOS Top Navigation Bar */}
         <header className="relative z-20 flex h-12 items-center justify-between">
-          <div className="flex w-[76px] items-center justify-start">
+          <div className="flex w-[76px] items-center justify-start gap-0.5">
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label={t.settings.title}
+              title={t.settings.title}
               className="flex h-9 w-9 items-center justify-center rounded-full text-[#71717A] transition-colors hover:bg-black/[0.045] hover:text-[#141416] active:scale-90 cursor-pointer"
             >
               <SlidersHorizontal className="h-[19px] w-[19px]" strokeWidth={1.9} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleManualSync()}
+              disabled={syncStatus === 'syncing'}
+              aria-label={t.settings.syncNow}
+              title={t.settings.syncNow}
+              className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#71717A] transition-colors hover:bg-black/[0.045] hover:text-[#141416] active:scale-90 disabled:opacity-70 cursor-pointer"
+            >
+              <RefreshCw
+                className={`h-[17.5px] w-[17.5px] ${syncStatus === 'syncing' ? 'animate-spin text-[#141416]' : ''}`}
+                strokeWidth={1.95}
+              />
+              <span
+                aria-hidden="true"
+                className={`absolute top-[7px] right-[7px] h-[6px] w-[6px] rounded-full ring-[1.5px] ring-[#F5F5F7] ${
+                  syncStatus === 'synced'
+                    ? 'bg-[#22C55E]'
+                    : syncStatus === 'syncing'
+                      ? 'animate-pulse bg-amber-500'
+                      : syncStatus === 'error'
+                        ? 'bg-red-500'
+                        : 'bg-[#A1A1AA]'
+                }`}
+              />
             </button>
           </div>
 
@@ -679,7 +732,7 @@ export function App() {
             showToast(t.toastCleared)
           }}
           onOpenScriptable={() => setScriptableOpen(true)}
-          onForceSync={() => syncFromCloud(syncIdRef.current, false)}
+          onForceSync={handleManualSync}
           onConnectSyncCode={handleConnectSyncCode}
           onClose={() => setSettingsOpen(false)}
         />
