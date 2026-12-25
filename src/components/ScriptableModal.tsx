@@ -9,7 +9,7 @@ import type {
   ScriptableWidgetTheme,
   Subscription,
 } from '../types'
-import { COPY, formatMoney, getMonthNames, getShortMonthNames, getWeekdayLabels } from '../i18n'
+import { COPY, formatMoney, getMonthNames, getWeekdayLabels } from '../i18n'
 import { buildCalendarGrid } from '../utils/billing'
 import { buildMagicLink, buildSyncApiUrl, type SyncStatus } from '../utils/cloudSync'
 import { generateScriptableLoader } from '../utils/scriptableLoader'
@@ -21,6 +21,7 @@ interface ScriptableModalProps {
   year: number
   month: number
   occurrences: RenewalOccurrence[]
+  yearTotal: number
   settings: AppSettings
   syncId: string
   syncStatus: SyncStatus
@@ -87,6 +88,7 @@ export function ScriptableModal({
   year,
   month,
   occurrences,
+  yearTotal,
   settings,
   syncId,
   syncStatus,
@@ -96,7 +98,6 @@ export function ScriptableModal({
 }: ScriptableModalProps) {
   const t = COPY[settings.language]
   const monthNames = getMonthNames(settings.language)
-  const shortMonths = getShortMonthNames(settings.language)
   const weekdays = getWeekdayLabels(settings.language, settings.weekStartsOnMonday)
 
   const [size, setSize] = useState<ScriptableWidgetSize>('large')
@@ -126,19 +127,14 @@ export function ScriptableModal({
   const previewData = useMemo(() => {
     const grid = buildCalendarGrid(year, month, settings.weekStartsOnMonday)
     const byDay = new Map<number, RenewalOccurrence[]>()
-    let remaining = 0
-    const upcoming: RenewalOccurrence[] = []
+    let total = 0
     for (const occ of occurrences) {
       const list = byDay.get(occ.day)
       if (list) list.push(occ)
       else byDay.set(occ.day, [occ])
-      if (!occ.isPaid) {
-        remaining += occ.subscription.price
-        upcoming.push(occ)
-      }
+      total += occ.subscription.price
     }
-    upcoming.sort((a, b) => a.day - b.day || b.subscription.price - a.subscription.price)
-    return { grid, byDay, remaining, upcoming }
+    return { grid, byDay, total }
   }, [year, month, settings.weekStartsOnMonday, occurrences])
 
   const handleCopy = async () => {
@@ -172,6 +168,12 @@ export function ScriptableModal({
     URL.revokeObjectURL(url)
   }
 
+  const money = (amount: number) => formatMoney(amount, settings.currency, settings.language)
+  const monthTotalLabel = t.monthTotal(monthNames[month])
+  const yearMetrics = [
+    { label: t.monthlyAverage, value: yearTotal / 12 },
+    { label: t.yearTotal(year), value: yearTotal },
+  ]
   const isPreviewDark = theme === 'dark'
 
   return (
@@ -268,21 +270,11 @@ export function ScriptableModal({
                 >
                   {size === 'large' ? (
                     <div className="space-y-2.5">
-                      <div className="flex items-center justify-between px-1">
-                        <div>
-                          <div className="text-[9px] font-medium text-[#86868B]">{t.appTitle}</div>
-                          <div className="text-[20px] font-extrabold leading-tight tracking-tight tabular-nums">
-                            {formatMoney(previewData.remaining, settings.currency, settings.language)}
-                          </div>
-                          <div className="text-[9px] text-[#86868B]">{t.remainingThisMonth}</div>
+                      <div className="px-1">
+                        <div className="text-[10px] font-medium text-[#86868B]">{monthTotalLabel}</div>
+                        <div className="text-[24px] font-extrabold leading-tight tracking-tight tabular-nums">
+                          {money(previewData.total)}
                         </div>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[9.5px] font-semibold ${
-                            isPreviewDark ? 'bg-[#26262A] text-white' : 'bg-[#ECECEF] text-[#141416]'
-                          }`}
-                        >
-                          {previewData.upcoming.length} {t.upcoming.toLowerCase()}
-                        </span>
                       </div>
 
                       {/* Mini Spiral Calendar Preview */}
@@ -350,30 +342,19 @@ export function ScriptableModal({
                         </div>
                       </div>
 
-                      {/* Mini upcoming strip */}
-                      {previewData.upcoming.length > 0 ? (
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {previewData.upcoming.slice(0, 2).map((occ) => (
-                            <div
-                              key={occ.occurrenceKey}
-                              className={`flex items-center gap-1.5 rounded-[11px] px-2 py-1.5 ${
-                                isPreviewDark ? 'bg-[#1C1C1F]' : 'bg-white'
-                              }`}
-                            >
-                              <PreviewTile sub={occ.subscription} size={18} iconStyle={iconStyle} />
-                              <div className="min-w-0 flex-1">
-                                <div className="truncate text-[9px] font-semibold">
-                                  {occ.subscription.name}
-                                </div>
-                                <div className="text-[8px] text-[#86868B] tabular-nums">
-                                  {occ.day} {shortMonths[occ.month]} ·{' '}
-                                  {formatMoney(occ.subscription.price, settings.currency, settings.language)}
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : null}
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {yearMetrics.map(({ label, value }) => (
+                          <div
+                            key={label}
+                            className={`rounded-[11px] px-2.5 py-1.5 ${
+                              isPreviewDark ? 'bg-[#1C1C1F]' : 'bg-white'
+                            }`}
+                          >
+                            <div className="text-[9px] font-medium text-[#86868B]">{label}</div>
+                            <div className="text-[14px] font-extrabold tabular-nums">{money(value)}</div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   ) : size === 'medium' ? (
                     <div className="grid grid-cols-12 items-center gap-2.5">
@@ -422,31 +403,21 @@ export function ScriptableModal({
                           })}
                         </div>
                       </div>
-                      <div className="col-span-6 space-y-1.5">
+                      <div className="col-span-6 space-y-2">
                         <div>
-                          <div className="text-[17px] font-extrabold leading-none tabular-nums">
-                            {formatMoney(previewData.remaining, settings.currency, settings.language)}
+                          <div className="text-[10px] font-medium text-[#86868B]">{monthTotalLabel}</div>
+                          <div className="text-[23px] font-extrabold leading-tight tracking-tight tabular-nums">
+                            {money(previewData.total)}
                           </div>
-                          <div className="mt-0.5 text-[8.5px] text-[#86868B]">{t.remainingThisMonth}</div>
                         </div>
-                        <div className="space-y-1">
-                          {previewData.upcoming.slice(0, 3).map((occ) => (
-                            <div
-                              key={occ.occurrenceKey}
-                              className={`flex items-center gap-1.5 rounded-[8px] px-1.5 py-1 ${
-                                isPreviewDark ? 'bg-[#1C1C1F]' : 'bg-white'
-                              }`}
-                            >
-                              <PreviewTile sub={occ.subscription} size={14} iconStyle={iconStyle} />
-                              <span className="min-w-0 flex-1 truncate text-[8.5px] font-semibold">
-                                {occ.subscription.name}
-                              </span>
-                              <span className="text-[8.5px] font-bold tabular-nums">
-                                {formatMoney(occ.subscription.price, settings.currency, settings.language)}
-                              </span>
+                        {yearMetrics.map(({ label, value }) => (
+                          <div key={label}>
+                            <div className="text-[9.5px] font-medium text-[#86868B]">{label}</div>
+                            <div className="text-[16px] font-extrabold leading-tight tabular-nums">
+                              {money(value)}
                             </div>
-                          ))}
-                        </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   ) : (
@@ -469,7 +440,7 @@ export function ScriptableModal({
                           {monthNames[month]}
                         </span>
                         <span className="text-[11px] font-extrabold tabular-nums">
-                          {formatMoney(previewData.remaining, settings.currency, settings.language)}
+                          {money(previewData.total)}
                         </span>
                       </div>
                       <div className="grid grid-cols-7 gap-y-0.5 text-center">

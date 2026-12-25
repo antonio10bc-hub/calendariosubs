@@ -665,6 +665,7 @@ export function App() {
           year={viewYear}
           month={viewMonth}
           occurrences={monthOccurrences}
+          yearTotal={yearTotal}
           settings={settings}
           syncId={syncId}
           syncStatus={syncStatus}

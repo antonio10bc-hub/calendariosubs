@@ -82,11 +82,9 @@ export function getWeekdayLabels(language: Language, mondayFirst: boolean): stri
 export const COPY = {
   es: {
     appTitle: 'Calendario Subs',
-    remainingThisMonth: 'Restante este mes',
     monthTotal: (month: string) => `Total ${month.toLowerCase()}`,
     monthlyAverage: 'Media por mes',
     yearTotal: (year: number) => `Total ${year}`,
-    upcoming: 'Próximas',
     addSubscription: 'Añadir suscripción',
     editSubscription: 'Editar suscripción',
     newSubscription: 'Nueva suscripción',
@@ -241,11 +239,9 @@ export const COPY = {
   },
   en: {
     appTitle: 'Calendario Subs',
-    remainingThisMonth: 'Remaining this month',
     monthTotal: (month: string) => `${month} total`,
     monthlyAverage: 'Monthly average',
     yearTotal: (year: number) => `${year} total`,
-    upcoming: 'Upcoming',
     addSubscription: 'Add subscription',
     editSubscription: 'Edit subscription',
     newSubscription: 'New subscription',

@@ -146,32 +146,20 @@ const MONTHS = {
   es: ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'],
   en: ['January','February','March','April','May','June','July','August','September','October','November','December'],
 };
-const SHORT_MONTHS = {
-  es: ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],
-  en: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
-};
 const WEEKDAYS_MON = {
   es: ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],
   en: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
 };
 const LABELS = {
   es: {
-    title: 'Calendario Subs',
-    remaining: 'Restante este mes',
-    upcoming: 'Próximas',
-    allPaid: 'Todo pagado este mes',
-    noSubs: 'Sin suscripciones aún',
-    today: 'Hoy',
-    tomorrow: 'Mañana',
+    monthTotal: (month) => 'Total ' + month.toLowerCase(),
+    average: 'Media por mes',
+    yearTotal: (year) => 'Total ' + year,
   },
   en: {
-    title: 'Calendario Subs',
-    remaining: 'Remaining this month',
-    upcoming: 'Upcoming',
-    allPaid: 'All paid this month',
-    noSubs: 'No subscriptions yet',
-    today: 'Today',
-    tomorrow: 'Tomorrow',
+    monthTotal: (month) => month + ' total',
+    average: 'Monthly average',
+    yearTotal: (year) => year + ' total',
   },
 };
 
@@ -282,7 +270,6 @@ const PALETTE = DARK
       badgeInk: new Color('#F5F5F7'),
       badgeBorder: new Color('#FFFFFF', 0.14),
       green: new Color('#22C55E'),
-      chipBg: new Color('#26262A'),
     }
   : {
       bg: new Color('#F5F5F7'),
@@ -302,7 +289,6 @@ const PALETTE = DARK
       badgeInk: new Color('#141416'),
       badgeBorder: new Color('#000000', 0.1),
       green: new Color('#22C55E'),
-      chipBg: new Color('#ECECEF'),
     };
 
 // --- Utilidades de dibujo CoreGraphics (DrawContext) ---
@@ -460,33 +446,35 @@ const TODAY = now.getDate();
 
 const occurrences = getMonthOccurrences(YEAR, MONTH, now);
 const byDay = {};
-let remainingTotal = 0;
-const upcoming = [];
-
 for (const occ of occurrences) {
   if (!byDay[occ.day]) byDay[occ.day] = [];
   byDay[occ.day].push(occ);
-  if (!occ.isPaid) {
-    remainingTotal += Number(occ.sub.price || 0);
-    upcoming.push(occ);
-  }
 }
-upcoming.sort((a, b) => a.day - b.day || Number(b.sub.price || 0) - Number(a.sub.price || 0));
 
-// Si este mes no tiene cobros pendientes pero sí hay suscripciones en meses futuros (ej. anuales), muéstralas
-const futureUpcoming = [];
-if (upcoming.length === 0 && SUBSCRIPTIONS.length > 0) {
-  for (let offset = 1; offset <= 12 && futureUpcoming.length < 3; offset++) {
-    const dt = new Date(YEAR, MONTH + offset, 1);
-    const nextOccs = getMonthOccurrences(dt.getFullYear(), dt.getMonth(), now);
-    nextOccs.sort((a, b) => a.day - b.day || Number(b.sub.price || 0) - Number(a.sub.price || 0));
-    for (const o of nextOccs) {
-      if (futureUpcoming.length < 3) futureUpcoming.push(o);
-    }
-  }
+// --- Resumen: total del mes, media por mes y total del año ---
+const sumPrices = (list) => list.reduce((sum, occ) => sum + Number(occ.sub.price || 0), 0);
+let yearTotal = 0;
+for (let m = 0; m < 12; m++) {
+  yearTotal += sumPrices(getMonthOccurrences(YEAR, m, now));
 }
-const displayUpcoming = upcoming.length > 0 ? upcoming : futureUpcoming;
-const emptyStateLabel = SUBSCRIPTIONS.length === 0 ? T.noSubs : T.allPaid;
+const SUMMARY = {
+  month: { label: T.monthTotal(MONTHS[lang][MONTH]), value: formatMoney(sumPrices(occurrences)) },
+  average: { label: T.average, value: formatMoney(yearTotal / 12) },
+  year: { label: T.yearTotal(YEAR), value: formatMoney(yearTotal) },
+};
+
+// Etiqueta con su importe debajo; reduce la letra si el importe no cabe
+function drawMetric(ctx, metric, x, y, w, labelSize, valueSize) {
+  ctx.setTextAlignedLeft();
+  ctx.setTextColor(PALETTE.inkSecondary);
+  ctx.setFont(Font.mediumSystemFont(labelSize));
+  ctx.drawTextInRect(metric.label, new Rect(x, y, w, labelSize + 4));
+  const size = Math.min(valueSize, w / (metric.value.length * 0.62));
+  ctx.setTextColor(PALETTE.ink);
+  ctx.setFont(Font.heavySystemFont(size));
+  ctx.drawTextInRect(metric.value, new Rect(x, y + labelSize + 3, w, size * 1.25));
+}
+
 const hhmmNow = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
 
 const weekdaysBase = WEEKDAYS_MON[lang];
@@ -508,31 +496,7 @@ function renderLarge() {
   ctx.setFillColor(PALETTE.bg);
   ctx.fillRect(new Rect(0, 0, W, H));
 
-  ctx.setTextColor(PALETTE.inkSecondary);
-  ctx.setFont(Font.mediumSystemFont(11));
-  ctx.setTextAlignedLeft();
-  ctx.drawTextInRect(T.title, new Rect(18, 13, 180, 14));
-
-  ctx.setTextColor(PALETTE.ink);
-  ctx.setFont(Font.heavySystemFont(27));
-  ctx.drawTextInRect(formatMoney(remainingTotal), new Rect(18, 27, 210, 32));
-
-  ctx.setTextColor(PALETTE.inkSecondary);
-  ctx.setFont(Font.mediumSystemFont(10.5));
-  ctx.drawTextInRect(T.remaining, new Rect(18, 58, 190, 14));
-
-  const pillText =
-    upcoming.length > 0
-      ? upcoming.length + ' ' + T.upcoming.toLowerCase()
-      : SUBSCRIPTIONS.length === 0
-        ? T.noSubs
-        : T.allPaid;
-  const pillW = Math.min(136, Math.max(82, pillText.length * 6.5 + 18));
-  fillRoundRect(ctx, W - pillW - 18, 28, pillW, 24, 12, PALETTE.chipBg);
-  ctx.setTextColor(PALETTE.ink);
-  ctx.setFont(Font.semiboldSystemFont(11));
-  ctx.setTextAlignedCenter();
-  ctx.drawTextInRect(pillText, new Rect(W - pillW - 18, 33.5, pillW, 14));
+  drawMetric(ctx, SUMMARY.month, 18, 14, W - 36, 12, 32);
 
   const cardX = 14;
   const cardY = 82;
@@ -618,45 +582,15 @@ function renderLarge() {
     }
   }
 
-  const stripY = 327;
-  const stripH = 42;
-  if (displayUpcoming.length === 0) {
-    fillRoundRect(ctx, 14, stripY, W - 28, stripH, 15, PALETTE.paper);
-    strokeRoundRect(ctx, 14, stripY, W - 28, stripH, 15, PALETTE.paperBorder, 0.8);
-    ctx.setTextColor(PALETTE.inkSecondary);
-    ctx.setFont(Font.mediumSystemFont(12));
-    ctx.setTextAlignedCenter();
-    ctx.drawTextInRect(emptyStateLabel, new Rect(14, stripY + 13, W - 28, 16));
-  } else {
-    const shown = displayUpcoming.slice(0, 2);
-    const gap = 8;
-    const itemW = shown.length === 1 ? W - 28 : (W - 28 - gap) / 2;
-    for (let idx = 0; idx < shown.length; idx++) {
-      const occ = shown[idx];
-      const ix = 14 + idx * (itemW + gap);
-      fillRoundRect(ctx, ix, stripY, itemW, stripH, 14, PALETTE.paper);
-      strokeRoundRect(ctx, ix, stripY, itemW, stripH, 14, PALETTE.paperBorder, 0.8);
-      drawBrandTile(ctx, occ.sub, ix + 8, stripY + 9, 24);
-
-      const textX = ix + 38;
-      const textW = itemW - 46;
-      ctx.setTextAlignedLeft();
-      ctx.setTextColor(PALETTE.ink);
-      ctx.setFont(Font.semiboldSystemFont(11));
-      const shortName = occ.sub.name.length > 13 ? occ.sub.name.slice(0, 12) + '…' : occ.sub.name;
-      ctx.drawTextInRect(shortName, new Rect(textX, stripY + 7, textW, 14));
-
-      const dayStr =
-        occ.delta === 0
-          ? T.today
-          : occ.delta === 1
-            ? T.tomorrow
-            : occ.day + ' ' + SHORT_MONTHS[lang][occ.month];
-      ctx.setTextColor(PALETTE.inkSecondary);
-      ctx.setFont(Font.mediumSystemFont(9.5));
-      ctx.drawTextInRect(dayStr + ' · ' + formatMoney(occ.sub.price), new Rect(textX, stripY + 22, textW, 13));
-    }
-  }
+  const stripY = 323;
+  const stripH = 48;
+  const itemW = (W - 36) / 2;
+  [SUMMARY.average, SUMMARY.year].forEach((metric, idx) => {
+    const ix = 14 + idx * (itemW + 8);
+    fillRoundRect(ctx, ix, stripY, itemW, stripH, 14, PALETTE.paper);
+    strokeRoundRect(ctx, ix, stripY, itemW, stripH, 14, PALETTE.paperBorder, 0.8);
+    drawMetric(ctx, metric, ix + 12, stripY + 6, itemW - 24, 10, 17);
+  });
 
   return ctx.getImage();
 }
@@ -733,47 +667,11 @@ function renderMedium() {
     }
   }
 
-  const rx = 210;
+  const rx = 214;
   const rw = W - rx - 12;
-  ctx.setTextAlignedLeft();
-  ctx.setTextColor(PALETTE.ink);
-  ctx.setFont(Font.heavySystemFont(22));
-  ctx.drawTextInRect(formatMoney(remainingTotal), new Rect(rx, 14, rw, 26));
-
-  ctx.setTextColor(PALETTE.inkSecondary);
-  ctx.setFont(Font.mediumSystemFont(9.5));
-  ctx.drawTextInRect(T.remaining, new Rect(rx, 40, rw, 13));
-
-  const listTop = 60;
-  const shown = displayUpcoming.slice(0, 3);
-  if (shown.length === 0) {
-    ctx.setTextColor(PALETTE.inkSecondary);
-    ctx.setFont(Font.mediumSystemFont(11));
-    ctx.drawTextInRect(emptyStateLabel, new Rect(rx, 88, rw, 18));
-  } else {
-    for (let idx = 0; idx < shown.length; idx++) {
-      const occ = shown[idx];
-      const ry = listTop + idx * 33;
-      fillRoundRect(ctx, rx, ry, rw, 28, 10, PALETTE.paper);
-      strokeRoundRect(ctx, rx, ry, rw, 28, 10, PALETTE.paperBorder, 0.7);
-      drawBrandTile(ctx, occ.sub, rx + 5, ry + 5, 18);
-
-      ctx.setTextAlignedLeft();
-      ctx.setTextColor(PALETTE.ink);
-      ctx.setFont(Font.semiboldSystemFont(10));
-      const nm = occ.sub.name.length > 10 ? occ.sub.name.slice(0, 9) + '…' : occ.sub.name;
-      ctx.drawTextInRect(nm, new Rect(rx + 28, ry + 4, rw - 72, 12));
-
-      ctx.setTextColor(PALETTE.inkSecondary);
-      ctx.setFont(Font.mediumSystemFont(8.5));
-      ctx.drawTextInRect(occ.day + ' ' + SHORT_MONTHS[lang][occ.month], new Rect(rx + 28, ry + 15.5, 50, 10));
-
-      ctx.setTextAlignedRight();
-      ctx.setTextColor(PALETTE.ink);
-      ctx.setFont(Font.boldSystemFont(10));
-      ctx.drawTextInRect(formatMoney(occ.sub.price), new Rect(rx + rw - 54, ry + 8, 48, 13));
-    }
-  }
+  drawMetric(ctx, SUMMARY.month, rx, 13, rw, 11.5, 28);
+  drawMetric(ctx, SUMMARY.average, rx, 71, rw, 10.5, 19);
+  drawMetric(ctx, SUMMARY.year, rx, 117, rw, 10.5, 19);
 
   return ctx.getImage();
 }
@@ -807,7 +705,7 @@ function renderSmall() {
   ctx.setTextAlignedRight();
   ctx.setTextColor(PALETTE.ink);
   ctx.setFont(Font.heavySystemFont(12.5));
-  ctx.drawTextInRect(formatMoney(remainingTotal), new Rect(cardX + 54, cardY + 10.5, cardW - 72, 16));
+  ctx.drawTextInRect(SUMMARY.month.value, new Rect(cardX + 54, cardY + 10.5, cardW - 72, 16));
 
   const gridX = cardX + 7;
   const gridW = cardW - 14;
