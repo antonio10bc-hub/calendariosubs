@@ -2,10 +2,13 @@ import type { AppSettings, Subscription } from '../types'
 
 export type ScriptableWidgetSize = 'large' | 'medium' | 'small'
 export type ScriptableWidgetTheme = 'light' | 'dark' | 'auto'
+export type ScriptableIconStyle = 'icons' | 'color'
 
 export interface ScriptableOptions {
   previewSize: ScriptableWidgetSize
   theme: ScriptableWidgetTheme
+  iconStyle?: ScriptableIconStyle
+  iconsBaseUrl?: string
   appUrl?: string
   syncUrl?: string
 }
@@ -43,6 +46,8 @@ export function generateScriptableScript(
     weekStartsOnMonday: settings.weekStartsOnMonday,
     theme: options.theme,
     previewSize: options.previewSize,
+    iconStyle: options.iconStyle || 'icons',
+    iconsBaseUrl: options.iconsBaseUrl?.trim().replace(/\/+$/, '') || 'https://calendariosubs.vercel.app/icons',
     syncUrl: options.syncUrl?.trim() || '',
     appUrl: options.appUrl?.trim() || '',
   }
@@ -130,6 +135,67 @@ async function loadSyncedData() {
 
 const LIVE = await loadSyncedData();
 const SUBSCRIPTIONS = LIVE.subscriptions;
+
+// --- Precarga de imágenes PNG reales de iconos (con caché local en iPhone) ---
+const KNOWN_BRAND_ICONS = new Set([
+  'spotify','notion','google-one','dropbox','netflix','chatgpt','claude','icloud',
+  'youtube','amazon','disney','figma','adobe','github','apple-music','xbox','hbo','gym',
+]);
+
+async function loadBrandImages(subs) {
+  const map = {};
+  if (CONFIG.iconStyle === 'color' || !CONFIG.iconsBaseUrl) return map;
+
+  let fm = null;
+  try {
+    fm = FileManager.local();
+  } catch (e) {}
+
+  const uniqueBrands = [];
+  for (const s of subs) {
+    if (s && s.brand && KNOWN_BRAND_ICONS.has(s.brand) && !uniqueBrands.includes(s.brand)) {
+      uniqueBrands.push(s.brand);
+    }
+  }
+
+  await Promise.all(
+    uniqueBrands.map(async (brand) => {
+      let localPath = null;
+      if (fm) {
+        try {
+          localPath = fm.joinPath(fm.documentsDirectory(), 'calendariosubs-icon-v1-' + brand + '.png');
+          if (fm.fileExists(localPath)) {
+            const cachedImg = fm.readImage(localPath);
+            if (cachedImg) {
+              map[brand] = cachedImg;
+              return;
+            }
+          }
+        } catch (e) {}
+      }
+
+      try {
+        const req = new Request(CONFIG.iconsBaseUrl + '/' + brand + '.png');
+        req.timeoutInterval = 6;
+        const img = await req.loadImage();
+        if (img) {
+          map[brand] = img;
+          if (fm && localPath) {
+            try {
+              fm.writeImage(localPath, img);
+            } catch (e) {}
+          }
+        }
+      } catch (e) {
+        // Sin conexión o timeout: usa el color predominante de la marca
+      }
+    })
+  );
+
+  return map;
+}
+
+const BRAND_IMAGES = await loadBrandImages(SUBSCRIPTIONS);
 const EFFECTIVE_LANG = (LIVE.settings && LIVE.settings.language) || CONFIG.language;
 const EFFECTIVE_CURRENCY = (LIVE.settings && LIVE.settings.currency) || CONFIG.currency;
 const EFFECTIVE_MONDAY_FIRST =
@@ -319,108 +385,64 @@ function strokeRoundRect(ctx, x, y, w, h, r, color, lineWidth) {
   ctx.strokePath();
 }
 
-const BRAND_STYLE = {
-  spotify: { bg: '#121212', fg: '#1ED760', label: 'S' },
-  notion: { bg: '#FFFFFF', fg: '#191919', label: 'N', light: true },
-  'google-one': { bg: '#FFFFFF', fg: '#4285F4', label: '1', light: true },
-  dropbox: { bg: '#0061FF', fg: '#FFFFFF', label: '◆' },
-  netflix: { bg: '#141414', fg: '#E50914', label: 'N' },
-  chatgpt: { bg: '#18181B', fg: '#FFFFFF', label: '✦' },
-  claude: { bg: '#D97757', fg: '#FFF8F4', label: '✳' },
-  icloud: { bg: '#EEF6FF', fg: '#38A1FF', label: '☁', light: true },
-  youtube: { bg: '#FFFFFF', fg: '#FF0033', label: '▶', light: true },
-  amazon: { bg: '#00A8E1', fg: '#FFFFFF', label: 'a' },
-  disney: { bg: '#0D266A', fg: '#FFFFFF', label: 'D+' },
-  figma: { bg: '#1E1E1E', fg: '#A259FF', label: 'F' },
-  adobe: { bg: '#FA0F00', fg: '#FFFFFF', label: 'A' },
-  github: { bg: '#18181B', fg: '#FFFFFF', label: 'GH' },
-  'apple-music': { bg: '#FA243C', fg: '#FFFFFF', label: '♪' },
-  xbox: { bg: '#107C10', fg: '#FFFFFF', label: 'X' },
-  hbo: { bg: '#002BE7', fg: '#FFFFFF', label: 'max' },
-  gym: { bg: '#EA580C', fg: '#FFFFFF', label: '🏋' },
+// Color predominante fiel al icono de la web (usado en modo "Solo color" y como respaldo instantáneo)
+const BRAND_COLOR = {
+  spotify: '#1DB954',
+  notion: '#191919',
+  'google-one': '#4285F4',
+  dropbox: '#0061FF',
+  netflix: '#E50914',
+  chatgpt: '#18181B',
+  claude: '#D97757',
+  icloud: '#38A1FF',
+  youtube: '#FF0033',
+  amazon: '#00A8E1',
+  disney: '#1A4B9F',
+  figma: '#A259FF',
+  adobe: '#FA0F00',
+  github: '#18181B',
+  'apple-music': '#FA243C',
+  xbox: '#107C10',
+  hbo: '#002BE7',
+  gym: '#EA580C',
 };
+
+function getBrandPredominantColor(sub) {
+  if (!sub) return '#18181B';
+  if (sub.brand === 'custom') return sub.customColor || '#18181B';
+  return BRAND_COLOR[sub.brand] || sub.customColor || '#18181B';
+}
 
 function drawBrandTile(ctx, sub, x, y, size) {
   const r = size * 0.28;
-  const st = BRAND_STYLE[sub.brand];
-  const bgHex = sub.brand === 'custom' ? (sub.customColor || '#18181B') : (st ? st.bg : '#18181B');
+
+  // 1) Modo "Iconos de marca": dibuja la imagen PNG real idéntica a la web
+  if (CONFIG.iconStyle !== 'color' && sub && BRAND_IMAGES[sub.brand]) {
+    ctx.drawImageInRect(BRAND_IMAGES[sub.brand], new Rect(x, y, size, size));
+    return;
+  }
+
+  // 2) Color predominante del icono de la web (siempre visible y con alto contraste)
+  const bgHex = getBrandPredominantColor(sub);
   fillRoundRect(ctx, x, y, size, size, r, new Color(bgHex));
-  strokeRoundRect(
-    ctx,
-    x,
-    y,
-    size,
-    size,
-    r,
-    st && st.light ? new Color('#000000', 0.1) : new Color('#000000', 0.16),
-    0.75
-  );
+  strokeRoundRect(ctx, x, y, size, size, r, new Color('#000000', 0.14), 0.7);
 
-  if (sub.brand === 'spotify') {
-    const pad = size * 0.16;
-    ctx.setFillColor(new Color('#1ED760'));
-    ctx.fillEllipse(new Rect(x + pad, y + pad, size - pad * 2, size - pad * 2));
-    ctx.setStrokeColor(new Color('#121212'));
-    ctx.setLineWidth(Math.max(1.1, size * 0.08));
-    for (let i = 0; i < 3; i++) {
-      const ly = y + size * (0.37 + i * 0.125);
-      const inset = size * (0.28 + i * 0.04);
-      const wp = new Path();
-      wp.move(new Point(x + inset, ly));
-      wp.addQuadCurve(new Point(x + size - inset, ly + size * 0.02), new Point(x + size * 0.5, ly - size * 0.07));
-      ctx.addPath(wp);
-      ctx.strokePath();
-    }
+  // En modo "Solo color", ficha limpia del color predominante (sin texto ni recortes)
+  if (CONFIG.iconStyle === 'color') {
     return;
   }
 
-  if (sub.brand === 'google-one') {
-    const bw = Math.max(2.2, size * 0.16);
-    const bx = x + size * 0.45;
-    fillRoundRect(ctx, bx, y + size * 0.2, bw, size * 0.22, bw / 2, new Color('#4285F4'));
-    fillRoundRect(ctx, x + size * 0.3, y + size * 0.25, bw * 1.1, bw * 0.9, bw / 2, new Color('#EA4335'));
-    fillRoundRect(ctx, bx, y + size * 0.42, bw, size * 0.2, 0.5, new Color('#FBBC04'));
-    fillRoundRect(ctx, bx, y + size * 0.6, bw, size * 0.2, bw / 2, new Color('#34A853'));
-    return;
-  }
+  // Para suscripciones personalizadas con emoji o respaldo sin red: centra con altura generosa para UIKit
+  const customEmoji = sub && sub.brand === 'custom' && sub.customEmoji ? String(sub.customEmoji).trim() : '';
+  const text = customEmoji || ((sub && sub.name ? String(sub.name).trim() : 'S').slice(0, 1).toUpperCase());
+  if (!text || size < 12) return;
 
-  if (sub.brand === 'dropbox') {
-    ctx.setFillColor(new Color('#FFFFFF'));
-    const cx = x + size * 0.5;
-    const cy = y + size * 0.5;
-    const d = size * 0.15;
-    const pts = [
-      [cx - d, cy - d * 0.8],
-      [cx + d, cy - d * 0.8],
-      [cx - d, cy + d * 0.55],
-      [cx + d, cy + d * 0.55],
-    ];
-    for (const pt of pts) {
-      const dp = new Path();
-      dp.move(new Point(pt[0], pt[1] - d * 0.7));
-      dp.addLine(new Point(pt[0] + d, pt[1]));
-      dp.addLine(new Point(pt[0], pt[1] + d * 0.7));
-      dp.addLine(new Point(pt[0] - d, pt[1]));
-      dp.closeSubpath();
-      ctx.addPath(dp);
-      ctx.fillPath();
-    }
-    return;
-  }
-
-  const text =
-    sub.brand === 'custom'
-      ? (sub.customEmoji && sub.customEmoji.trim() ? sub.customEmoji.trim() : (sub.name || 'S').slice(0, 1).toUpperCase())
-      : (st ? st.label : (sub.name || 'S').slice(0, 1).toUpperCase());
-
-  const fgHex = sub.brand === 'custom' ? '#FFFFFF' : (st ? st.fg : '#FFFFFF');
-  const glyphLen = Array.from(text).length;
-  const isLong = glyphLen >= 3 && !/\\p{Emoji}/u.test(text);
-  const fontSize = isLong ? size * 0.34 : glyphLen === 2 && !/\\p{Emoji}/u.test(text) ? size * 0.42 : size * 0.52;
-  ctx.setTextColor(new Color(fgHex));
+  const fontSize = customEmoji ? size * 0.5 : size * 0.48;
+  const textRectH = Math.max(size, fontSize * 1.55);
+  ctx.setTextColor(new Color('#FFFFFF'));
   ctx.setFont(Font.boldSystemFont(fontSize));
   ctx.setTextAlignedCenter();
-  ctx.drawTextInRect(text, new Rect(x, y + (size - fontSize * 1.18) / 2, size, fontSize * 1.25));
+  ctx.drawTextInRect(text, new Rect(x - 2, y + (size - fontSize * 1.2) / 2, size + 4, textRectH));
 }
 
 function drawDayBadge(ctx, day, allPaid, isToday, rightX, bottomY) {

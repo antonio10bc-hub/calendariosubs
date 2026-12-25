@@ -222,6 +222,11 @@ export const COPY = {
         dark: 'Oscuro',
         auto: 'Automático',
       },
+      iconStyleLabel: 'Iconos en el calendario',
+      iconStyles: {
+        icons: 'Iconos de marca',
+        color: 'Solo color',
+      },
       urlLabel: 'URL al tocar el widget (opcional)',
       copyButton: 'Copiar script para Scriptable',
       copied: '¡Script copiado al portapapeles!',
@@ -389,6 +394,11 @@ export const COPY = {
         light: 'Light',
         dark: 'Dark',
         auto: 'Auto',
+      },
+      iconStyleLabel: 'Calendar icons',
+      iconStyles: {
+        icons: 'Brand icons',
+        color: 'Color only',
       },
       urlLabel: 'Tap-to-open URL (optional)',
       copyButton: 'Copy Scriptable script',

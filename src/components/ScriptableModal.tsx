@@ -7,9 +7,11 @@ import { buildCalendarGrid } from '../utils/billing'
 import { buildMagicLink, buildSyncApiUrl, type SyncStatus } from '../utils/cloudSync'
 import {
   generateScriptableScript,
+  type ScriptableIconStyle,
   type ScriptableWidgetSize,
   type ScriptableWidgetTheme,
 } from '../utils/scriptableGenerator'
+import { SERVICE_PRESETS } from '../data/presets'
 import { BrandIcon } from './BrandIcon'
 
 interface ScriptableModalProps {
@@ -27,7 +29,47 @@ interface ScriptableModalProps {
 
 const SIZES: ScriptableWidgetSize[] = ['large', 'medium', 'small']
 const THEMES: ScriptableWidgetTheme[] = ['light', 'dark', 'auto']
+const ICON_STYLES: ScriptableIconStyle[] = ['icons', 'color']
 const DEFAULT_PROD_ORIGIN = 'https://calendariosubs.vercel.app'
+
+function getPredominantColor(sub: Subscription): string {
+  if (sub.brand === 'custom') return sub.customColor || '#18181B'
+  const found = SERVICE_PRESETS.find((p) => p.brand === sub.brand)
+  return found?.accentColor || '#18181B'
+}
+
+function PreviewTile({
+  sub,
+  size,
+  iconStyle,
+}: {
+  sub: Subscription
+  size: number
+  iconStyle: ScriptableIconStyle
+}) {
+  if (iconStyle === 'color') {
+    return (
+      <span
+        style={{
+          width: size,
+          height: size,
+          borderRadius: Math.round(size * 0.28),
+          backgroundColor: getPredominantColor(sub),
+        }}
+        className="inline-block shrink-0 ring-1 ring-black/10"
+      />
+    )
+  }
+  return (
+    <BrandIcon
+      brand={sub.brand}
+      name={sub.name}
+      customColor={sub.customColor}
+      customEmoji={sub.customEmoji}
+      size={size}
+    />
+  )
+}
 
 function getDefaultOrigin(): string {
   if (typeof window === 'undefined') return DEFAULT_PROD_ORIGIN
@@ -57,6 +99,7 @@ export function ScriptableModal({
 
   const [size, setSize] = useState<ScriptableWidgetSize>('large')
   const [theme, setTheme] = useState<ScriptableWidgetTheme>('light')
+  const [iconStyle, setIconStyle] = useState<ScriptableIconStyle>('icons')
   const [baseOrigin, setBaseOrigin] = useState<string>(getDefaultOrigin)
   const [showCode, setShowCode] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -74,16 +117,19 @@ export function ScriptableModal({
   const effectiveOrigin = baseOrigin.trim() || DEFAULT_PROD_ORIGIN
   const syncUrl = buildSyncApiUrl(effectiveOrigin, syncId)
   const appUrl = buildMagicLink(effectiveOrigin, syncId)
+  const iconsBaseUrl = `${effectiveOrigin.replace(/\/+$/, '')}/icons`
 
   const scriptCode = useMemo(
     () =>
       generateScriptableScript(subscriptions, settings, {
         previewSize: size,
         theme,
+        iconStyle,
+        iconsBaseUrl,
         appUrl,
         syncUrl,
       }),
-    [subscriptions, settings, size, theme, appUrl, syncUrl]
+    [subscriptions, settings, size, theme, iconStyle, iconsBaseUrl, appUrl, syncUrl]
   )
 
   const previewData = useMemo(() => {
@@ -285,23 +331,11 @@ export function ScriptableModal({
                                   <div className="relative flex items-center justify-center">
                                     {dayOccs.length > 1 ? (
                                       <div className="translate-x-1 opacity-75">
-                                        <BrandIcon
-                                          brand={dayOccs[1].subscription.brand}
-                                          name={dayOccs[1].subscription.name}
-                                          customColor={dayOccs[1].subscription.customColor}
-                                          customEmoji={dayOccs[1].subscription.customEmoji}
-                                          size={15}
-                                        />
+                                        <PreviewTile sub={dayOccs[1].subscription} size={15} iconStyle={iconStyle} />
                                       </div>
                                     ) : null}
                                     <div className={dayOccs.length > 1 ? '-ml-3' : ''}>
-                                      <BrandIcon
-                                        brand={dayOccs[0].subscription.brand}
-                                        name={dayOccs[0].subscription.name}
-                                        customColor={dayOccs[0].subscription.customColor}
-                                        customEmoji={dayOccs[0].subscription.customEmoji}
-                                        size={16}
-                                      />
+                                      <PreviewTile sub={dayOccs[0].subscription} size={16} iconStyle={iconStyle} />
                                     </div>
                                   </div>
                                 ) : (
@@ -335,13 +369,7 @@ export function ScriptableModal({
                                 isPreviewDark ? 'bg-[#1C1C1F]' : 'bg-white'
                               }`}
                             >
-                              <BrandIcon
-                                brand={occ.subscription.brand}
-                                name={occ.subscription.name}
-                                customColor={occ.subscription.customColor}
-                                customEmoji={occ.subscription.customEmoji}
-                                size={18}
-                              />
+                              <PreviewTile sub={occ.subscription} size={18} iconStyle={iconStyle} />
                               <div className="min-w-0 flex-1">
                                 <div className="truncate text-[9px] font-semibold">
                                   {occ.subscription.name}
@@ -382,13 +410,7 @@ export function ScriptableModal({
                             return (
                               <div key={cell.dateKey} className="flex h-[15px] items-center justify-center">
                                 {dayOccs.length > 0 ? (
-                                  <BrandIcon
-                                    brand={dayOccs[0].subscription.brand}
-                                    name={dayOccs[0].subscription.name}
-                                    customColor={dayOccs[0].subscription.customColor}
-                                    customEmoji={dayOccs[0].subscription.customEmoji}
-                                    size={11}
-                                  />
+                                  <PreviewTile sub={dayOccs[0].subscription} size={11} iconStyle={iconStyle} />
                                 ) : (
                                   <span
                                     className={`flex h-3.5 w-3.5 items-center justify-center rounded-full text-[7px] tabular-nums ${
@@ -424,13 +446,7 @@ export function ScriptableModal({
                                 isPreviewDark ? 'bg-[#1C1C1F]' : 'bg-white'
                               }`}
                             >
-                              <BrandIcon
-                                brand={occ.subscription.brand}
-                                name={occ.subscription.name}
-                                customColor={occ.subscription.customColor}
-                                customEmoji={occ.subscription.customEmoji}
-                                size={14}
-                              />
+                              <PreviewTile sub={occ.subscription} size={14} iconStyle={iconStyle} />
                               <span className="min-w-0 flex-1 truncate text-[8.5px] font-semibold">
                                 {occ.subscription.name}
                               </span>
@@ -473,13 +489,7 @@ export function ScriptableModal({
                           return (
                             <div key={cell.dateKey} className="flex h-[16px] items-center justify-center">
                               {dayOccs.length > 0 ? (
-                                <BrandIcon
-                                  brand={dayOccs[0].subscription.brand}
-                                  name={dayOccs[0].subscription.name}
-                                  customColor={dayOccs[0].subscription.customColor}
-                                  customEmoji={dayOccs[0].subscription.customEmoji}
-                                  size={11}
-                                />
+                                <PreviewTile sub={dayOccs[0].subscription} size={11} iconStyle={iconStyle} />
                               ) : (
                                 <span
                                   className={`flex h-3.5 w-3.5 items-center justify-center rounded-full text-[7px] tabular-nums ${
@@ -550,6 +560,29 @@ export function ScriptableModal({
                         }`}
                       >
                         {t.scriptable.themes[th]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Icon Style (Brand PNGs vs Predominant Color) */}
+                <div>
+                  <label className="mb-1.5 block text-[12px] font-semibold text-[#63636A]">
+                    {t.scriptable.iconStyleLabel}
+                  </label>
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F2F2F5] p-1">
+                    {ICON_STYLES.map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setIconStyle(st)}
+                        className={`rounded-lg py-1.5 text-[12px] font-semibold transition-all cursor-pointer ${
+                          iconStyle === st
+                            ? 'bg-white text-[#141416] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+                            : 'text-[#71717A] hover:text-[#141416]'
+                        }`}
+                      >
+                        {t.scriptable.iconStyles[st]}
                       </button>
                     ))}
                   </div>
