@@ -2,6 +2,18 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
+interface DevIncomingMessage {
+  url?: string
+  method?: string
+  on?: (event: string, listener: (chunk?: unknown) => void) => void
+}
+
+interface DevServerResponse {
+  statusCode: number
+  setHeader: (name: string, value: string) => void
+  end: (chunk?: string) => void
+}
+
 /**
  * Local dev-only mock for /api/sync so cloud sync flows can be tested seamlessly
  * on localhost before deploying to Vercel (where api/sync.ts + Private Blob runs).
@@ -12,7 +24,9 @@ function localSyncMockPlugin(): Plugin {
   return {
     name: 'rema-local-sync-mock',
     configureServer(server) {
-      server.middlewares.use('/api/sync', (req, res, next) => {
+      server.middlewares.use('/api/sync', (rawReq, rawRes, next) => {
+        const req = rawReq as unknown as DevIncomingMessage
+        const res = rawRes as unknown as DevServerResponse
         const url = new URL(req.url || '/', 'http://localhost')
         const id = (url.searchParams.get('id') || '').trim()
         res.setHeader('Content-Type', 'application/json; charset=utf-8')
@@ -36,10 +50,10 @@ function localSyncMockPlugin(): Plugin {
           return
         }
 
-        if (req.method === 'PUT') {
+        if (req.method === 'PUT' && req.on) {
           let body = ''
           req.on('data', (chunk) => {
-            body += chunk
+            body += String(chunk ?? '')
           })
           req.on('end', () => {
             try {
