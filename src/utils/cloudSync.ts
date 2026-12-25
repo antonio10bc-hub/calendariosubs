@@ -2,6 +2,7 @@ import type { AppSettings, Subscription } from '../types'
 
 export const SYNC_ID_STORAGE_KEY = 'calendariosubs_sync_id_v1'
 export const UPDATED_AT_STORAGE_KEY = 'calendariosubs_updated_at_v1'
+export const DIRTY_STORAGE_KEY = 'calendariosubs_dirty_v1'
 
 const SYNC_ID_RE = /^[a-zA-Z0-9_-]{16,64}$/
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
@@ -113,6 +114,26 @@ export function saveLocalUpdatedAt(ts: number): void {
   }
 }
 
+export function loadLocalDirty(): boolean {
+  try {
+    return localStorage.getItem(DIRTY_STORAGE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function saveLocalDirty(dirty: boolean): void {
+  try {
+    if (dirty) {
+      localStorage.setItem(DIRTY_STORAGE_KEY, '1')
+    } else {
+      localStorage.removeItem(DIRTY_STORAGE_KEY)
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export async function pullCloudVault(syncId: string): Promise<CloudVaultPayload | null> {
   const res = await fetch(`/api/sync?id=${encodeURIComponent(syncId)}&_t=${Date.now()}`, {
     method: 'GET',
@@ -136,7 +157,7 @@ export async function pushCloudVault(
   subscriptions: Subscription[],
   settings: AppSettings,
   updatedAt: number
-): Promise<{ ok: boolean; updatedAt: number }> {
+): Promise<{ ok: boolean; updatedAt: number; count: number }> {
   const res = await fetch(`/api/sync?id=${encodeURIComponent(syncId)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -153,7 +174,7 @@ export async function pushCloudVault(
     throw new Error(`Sync PUT failed (${res.status})`)
   }
 
-  return (await res.json()) as { ok: boolean; updatedAt: number }
+  return (await res.json()) as { ok: boolean; updatedAt: number; count: number }
 }
 
 export function buildSyncApiUrl(origin: string, syncId: string): string {

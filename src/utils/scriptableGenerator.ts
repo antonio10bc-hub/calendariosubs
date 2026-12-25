@@ -70,14 +70,16 @@ async function loadSyncedData() {
   let cachePath = null;
   try {
     fm = FileManager.local();
-    cachePath = fm.joinPath(fm.documentsDirectory(), 'calendariosubs-cache.json');
+    const idMatch = String(CONFIG.syncUrl || '').match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    const cacheSuffix = idMatch ? '-' + idMatch[1].slice(-12) : '';
+    cachePath = fm.joinPath(fm.documentsDirectory(), 'calendariosubs-cache' + cacheSuffix + '.json');
   } catch (e) {}
 
   if (CONFIG.syncUrl) {
     try {
       const sep = CONFIG.syncUrl.includes('?') ? '&' : '?';
       const req = new Request(CONFIG.syncUrl + sep + '_t=' + Date.now());
-      req.timeoutInterval = 10;
+      req.timeoutInterval = 12;
       req.headers = {
         'Cache-Control': 'no-cache, no-store',
         'Pragma': 'no-cache',
@@ -89,14 +91,20 @@ async function loadSyncedData() {
             fm.writeString(cachePath, JSON.stringify(remote));
           } catch (e) {}
         }
+        const active = remote.subscriptions.filter((s) => s && s.active !== false);
+        if (!config.runsInWidget) {
+          console.log('[Calendario Subs] Nube OK: ' + active.length + ' suscripciones activas');
+        }
         return {
-          subscriptions: remote.subscriptions.filter((s) => s && s.active !== false),
+          subscriptions: active,
           settings: remote.settings || null,
           synced: true,
         };
       }
     } catch (e) {
-      // Sin conexión o timeout: usa caché local automáticamente
+      if (!config.runsInWidget) {
+        console.log('[Calendario Subs] Error nube, usando caché: ' + String(e));
+      }
     }
   }
 
@@ -148,6 +156,7 @@ const LABELS = {
     remaining: 'Restante este mes',
     upcoming: 'Próximas',
     allPaid: 'Todo pagado este mes',
+    noSubs: 'Sin suscripciones aún',
     today: 'Hoy',
     tomorrow: 'Mañana',
   },
@@ -156,6 +165,7 @@ const LABELS = {
     remaining: 'Remaining this month',
     upcoming: 'Upcoming',
     allPaid: 'All paid this month',
+    noSubs: 'No subscriptions yet',
     today: 'Today',
     tomorrow: 'Tomorrow',
   },
@@ -193,17 +203,19 @@ function getMonthOccurrences(year, month, now) {
 
   for (const sub of SUBSCRIPTIONS) {
     if (!sub || sub.active === false) continue;
+    const bDay = Math.min(Math.max(1, Number(sub.billingDay) || 1), daysInMonth);
+    const bMonth = Number(sub.billingMonth) || 0;
     const days = [];
     if (sub.cycle === 'monthly') {
-      days.push(Math.min(Math.max(1, sub.billingDay), daysInMonth));
+      days.push(bDay);
     } else if (sub.cycle === 'yearly') {
-      if (sub.billingMonth === month) {
-        days.push(Math.min(Math.max(1, sub.billingDay), daysInMonth));
+      if (bMonth === month) {
+        days.push(bDay);
       }
     } else if (sub.cycle === 'quarterly') {
-      const diff = ((month - sub.billingMonth) % 12 + 12) % 12;
+      const diff = ((month - bMonth) % 12 + 12) % 12;
       if (diff % 3 === 0) {
-        days.push(Math.min(Math.max(1, sub.billingDay), daysInMonth));
+        days.push(bDay);
       }
     } else if (sub.cycle === 'weekly') {
       const parts = String(sub.startDate || '').split('-').map(Number);
@@ -402,8 +414,9 @@ function drawBrandTile(ctx, sub, x, y, size) {
       : (st ? st.label : (sub.name || 'S').slice(0, 1).toUpperCase());
 
   const fgHex = sub.brand === 'custom' ? '#FFFFFF' : (st ? st.fg : '#FFFFFF');
-  const isLong = text.length >= 3;
-  const fontSize = isLong ? size * 0.34 : text.length === 2 ? size * 0.42 : size * 0.52;
+  const glyphLen = Array.from(text).length;
+  const isLong = glyphLen >= 3 && !/\\p{Emoji}/u.test(text);
+  const fontSize = isLong ? size * 0.34 : glyphLen === 2 && !/\\p{Emoji}/u.test(text) ? size * 0.42 : size * 0.52;
   ctx.setTextColor(new Color(fgHex));
   ctx.setFont(Font.boldSystemFont(fontSize));
   ctx.setTextAlignedCenter();
@@ -494,11 +507,27 @@ for (const occ of occurrences) {
   if (!byDay[occ.day]) byDay[occ.day] = [];
   byDay[occ.day].push(occ);
   if (!occ.isPaid) {
-    remainingTotal += occ.sub.price;
+    remainingTotal += Number(occ.sub.price || 0);
     upcoming.push(occ);
   }
 }
-upcoming.sort((a, b) => a.day - b.day || b.sub.price - a.sub.price);
+upcoming.sort((a, b) => a.day - b.day || Number(b.sub.price || 0) - Number(a.sub.price || 0));
+
+// Si este mes no tiene cobros pendientes pero sí hay suscripciones en meses futuros (ej. anuales), muéstralas
+const futureUpcoming = [];
+if (upcoming.length === 0 && SUBSCRIPTIONS.length > 0) {
+  for (let offset = 1; offset <= 12 && futureUpcoming.length < 3; offset++) {
+    const dt = new Date(YEAR, MONTH + offset, 1);
+    const nextOccs = getMonthOccurrences(dt.getFullYear(), dt.getMonth(), now);
+    nextOccs.sort((a, b) => a.day - b.day || Number(b.sub.price || 0) - Number(a.sub.price || 0));
+    for (const o of nextOccs) {
+      if (futureUpcoming.length < 3) futureUpcoming.push(o);
+    }
+  }
+}
+const displayUpcoming = upcoming.length > 0 ? upcoming : futureUpcoming;
+const emptyStateLabel = SUBSCRIPTIONS.length === 0 ? T.noSubs : T.allPaid;
+const hhmmNow = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
 
 const weekdaysBase = WEEKDAYS_MON[lang];
 const weekdays = EFFECTIVE_MONDAY_FIRST
@@ -532,7 +561,12 @@ function renderLarge() {
   ctx.setFont(Font.mediumSystemFont(10.5));
   ctx.drawTextInRect(T.remaining, new Rect(18, 58, 190, 14));
 
-  const pillText = upcoming.length > 0 ? upcoming.length + ' ' + T.upcoming.toLowerCase() : T.allPaid;
+  const pillText =
+    upcoming.length > 0
+      ? upcoming.length + ' ' + T.upcoming.toLowerCase()
+      : SUBSCRIPTIONS.length === 0
+        ? T.noSubs
+        : T.allPaid;
   const pillW = Math.min(136, Math.max(82, pillText.length * 6.5 + 18));
   fillRoundRect(ctx, W - pillW - 18, 28, pillW, 24, 12, PALETTE.chipBg);
   ctx.setTextColor(PALETTE.ink);
@@ -558,13 +592,12 @@ function renderLarge() {
   ctx.drawTextInRect(String(YEAR), new Rect(cardX + 14 + yearOffset, cardY + 17, 50, 18));
 
   // Indicador discreto de hora de sincronización (verde = nube en vivo, gris = caché/offline)
-  const hhmm = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
   ctx.setFillColor(LIVE.synced ? PALETTE.green : PALETTE.inkMuted);
   ctx.fillEllipse(new Rect(cardX + cardW - 44, cardY + 21.5, 5, 5));
   ctx.setTextColor(PALETTE.inkSecondary);
   ctx.setFont(Font.mediumSystemFont(8.5));
   ctx.setTextAlignedRight();
-  ctx.drawTextInRect(hhmm, new Rect(cardX + cardW - 38, cardY + 19, 26, 11));
+  ctx.drawTextInRect(hhmmNow, new Rect(cardX + cardW - 38, cardY + 19, 26, 11));
 
   const gridX = cardX + 12;
   const gridW = cardW - 24;
@@ -627,15 +660,15 @@ function renderLarge() {
 
   const stripY = 327;
   const stripH = 42;
-  if (upcoming.length === 0) {
+  if (displayUpcoming.length === 0) {
     fillRoundRect(ctx, 14, stripY, W - 28, stripH, 15, PALETTE.paper);
     strokeRoundRect(ctx, 14, stripY, W - 28, stripH, 15, PALETTE.paperBorder, 0.8);
     ctx.setTextColor(PALETTE.inkSecondary);
     ctx.setFont(Font.mediumSystemFont(12));
     ctx.setTextAlignedCenter();
-    ctx.drawTextInRect(T.allPaid, new Rect(14, stripY + 13, W - 28, 16));
+    ctx.drawTextInRect(emptyStateLabel, new Rect(14, stripY + 13, W - 28, 16));
   } else {
-    const shown = upcoming.slice(0, 2);
+    const shown = displayUpcoming.slice(0, 2);
     const gap = 8;
     const itemW = shown.length === 1 ? W - 28 : (W - 28 - gap) / 2;
     for (let idx = 0; idx < shown.length; idx++) {
@@ -688,7 +721,15 @@ function renderMedium() {
   ctx.setTextAlignedLeft();
   ctx.setTextColor(PALETTE.ink);
   ctx.setFont(Font.boldSystemFont(11));
-  ctx.drawTextInRect(MONTHS[lang][MONTH] + ' ' + YEAR, new Rect(cardX + 10, cardY + 13, cardW - 20, 14));
+  ctx.drawTextInRect(MONTHS[lang][MONTH] + ' ' + YEAR, new Rect(cardX + 10, cardY + 13, cardW - 52, 14));
+
+  // Indicador discreto de sincronización en Mediano
+  ctx.setFillColor(LIVE.synced ? PALETTE.green : PALETTE.inkMuted);
+  ctx.fillEllipse(new Rect(cardX + cardW - 38, cardY + 16.5, 4.5, 4.5));
+  ctx.setTextColor(PALETTE.inkSecondary);
+  ctx.setFont(Font.mediumSystemFont(7.5));
+  ctx.setTextAlignedRight();
+  ctx.drawTextInRect(hhmmNow, new Rect(cardX + cardW - 33, cardY + 14.5, 24, 10));
 
   const gridX = cardX + 8;
   const gridW = cardW - 16;
@@ -744,11 +785,11 @@ function renderMedium() {
   ctx.drawTextInRect(T.remaining, new Rect(rx, 40, rw, 13));
 
   const listTop = 60;
-  const shown = upcoming.slice(0, 3);
+  const shown = displayUpcoming.slice(0, 3);
   if (shown.length === 0) {
     ctx.setTextColor(PALETTE.inkSecondary);
     ctx.setFont(Font.mediumSystemFont(11));
-    ctx.drawTextInRect(T.allPaid, new Rect(rx, 88, rw, 18));
+    ctx.drawTextInRect(emptyStateLabel, new Rect(rx, 88, rw, 18));
   } else {
     for (let idx = 0; idx < shown.length; idx++) {
       const occ = shown[idx];
@@ -797,12 +838,16 @@ function renderSmall() {
   ctx.setTextAlignedLeft();
   ctx.setTextColor(PALETTE.inkSecondary);
   ctx.setFont(Font.semiboldSystemFont(9.5));
-  ctx.drawTextInRect(MONTHS[lang][MONTH], new Rect(cardX + 10, cardY + 12, 70, 12));
+  ctx.drawTextInRect(MONTHS[lang][MONTH], new Rect(cardX + 10, cardY + 12, 62, 12));
+
+  // Punto sutil de estado nube en Pequeño
+  ctx.setFillColor(LIVE.synced ? PALETTE.green : PALETTE.inkMuted);
+  ctx.fillEllipse(new Rect(cardX + cardW - 14, cardY + 15, 4, 4));
 
   ctx.setTextAlignedRight();
   ctx.setTextColor(PALETTE.ink);
   ctx.setFont(Font.heavySystemFont(12.5));
-  ctx.drawTextInRect(formatMoney(remainingTotal), new Rect(cardX + 60, cardY + 10.5, cardW - 70, 16));
+  ctx.drawTextInRect(formatMoney(remainingTotal), new Rect(cardX + 54, cardY + 10.5, cardW - 72, 16));
 
   const gridX = cardX + 7;
   const gridW = cardW - 14;

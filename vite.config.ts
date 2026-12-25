@@ -58,7 +58,7 @@ function localSyncMockPlugin(): Plugin {
           req.on('end', () => {
             try {
               const parsed = JSON.parse(body)
-              const updatedAt = typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now()
+              const updatedAt = Date.now()
               const payload = {
                 version: 1,
                 updatedAt,

@@ -6,6 +6,7 @@ import {
   Cloud,
   Copy,
   Download,
+  ExternalLink,
   LayoutGrid,
   Link2,
   RefreshCw,
@@ -17,7 +18,12 @@ import {
 } from 'lucide-react'
 import type { AppSettings, CurrencyCode, Language, Subscription } from '../types'
 import { COPY, CURRENCIES } from '../i18n'
-import { buildMagicLink, isValidSyncId, type SyncStatus } from '../utils/cloudSync'
+import {
+  buildMagicLink,
+  buildSyncApiUrl,
+  isValidSyncId,
+  type SyncStatus,
+} from '../utils/cloudSync'
 
 interface SettingsModalProps {
   open: boolean
@@ -25,6 +31,8 @@ interface SettingsModalProps {
   subscriptions: Subscription[]
   syncId: string
   syncStatus: SyncStatus
+  lastSyncedAt: number | null
+  cloudSubCount: number | null
   onUpdateSettings: (patch: Partial<AppSettings>) => void
   onImportSubscriptions: (subs: Subscription[]) => void
   onResetDemo: () => void
@@ -43,6 +51,8 @@ export function SettingsModal({
   subscriptions,
   syncId,
   syncStatus,
+  lastSyncedAt,
+  cloudSubCount,
   onUpdateSettings,
   onImportSubscriptions,
   onResetDemo,
@@ -93,19 +103,29 @@ export function SettingsModal({
     }
   }
 
+  const getOrigin = () =>
+    typeof window !== 'undefined' &&
+    !window.location.hostname.includes('localhost') &&
+    !window.location.hostname.startsWith('127.') &&
+    !window.location.hostname.startsWith('192.168.')
+      ? window.location.origin
+      : 'https://calendariosubs.vercel.app'
+
   const handleCopyMagicLink = () => {
-    const origin =
-      typeof window !== 'undefined' &&
-      !window.location.hostname.includes('localhost') &&
-      !window.location.hostname.startsWith('127.') &&
-      !window.location.hostname.startsWith('192.168.')
-        ? window.location.origin
-        : 'https://calendariosubs.vercel.app'
-    void copyText(buildMagicLink(origin, syncId), () => {
+    void copyText(buildMagicLink(getOrigin(), syncId), () => {
       setCopiedMagic(true)
       window.setTimeout(() => setCopiedMagic(false), 2200)
     })
   }
+
+  const syncJsonUrl = buildSyncApiUrl(getOrigin(), syncId)
+  const lastSyncTimeLabel = lastSyncedAt
+    ? new Date(lastSyncedAt).toLocaleTimeString(settings.language === 'es' ? 'es-ES' : 'en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    : null
 
   const handleCopyCode = () => {
     void copyText(syncId, () => {
@@ -300,7 +320,7 @@ export function SettingsModal({
                       <div className="text-[14px] font-bold text-[#141416]">
                         {t.settings.cloudSyncTitle}
                       </div>
-                      <div className="flex items-center gap-1.5 text-[11.5px] text-[#86868B]">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-[#86868B]">
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${
                             syncStatus === 'synced'
@@ -313,6 +333,10 @@ export function SettingsModal({
                           }`}
                         />
                         <span>{t.settings.syncStatus[syncStatus]}</span>
+                        {cloudSubCount !== null ? (
+                          <span>· {t.settings.cloudCountLabel(cloudSubCount)}</span>
+                        ) : null}
+                        {lastSyncTimeLabel ? <span className="tabular-nums">· {lastSyncTimeLabel}</span> : null}
                       </div>
                     </div>
                   </div>
@@ -376,17 +400,28 @@ export function SettingsModal({
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between pt-0.5 text-[11.5px]">
-                  <code className="rounded-md bg-[#F5F5F7] px-2 py-0.5 font-mono text-[11px] text-[#71717A]">
-                    {syncId.slice(0, 12)}•••{syncId.slice(-4)}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11.5px]">
+                  <code className="rounded-md bg-[#F5F5F7] px-2 py-0.5 font-mono text-[10.5px] text-[#52525B] select-all">
+                    {syncId}
                   </code>
-                  <button
-                    type="button"
-                    onClick={() => setShowLinkBox((v) => !v)}
-                    className="font-semibold text-[#52525B] underline-offset-2 hover:text-[#141416] hover:underline cursor-pointer"
-                  >
-                    {t.settings.linkOtherDevice}
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <a
+                      href={syncJsonUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold text-emerald-700 underline-offset-2 hover:underline"
+                    >
+                      <span>{t.settings.viewCloudJson}</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setShowLinkBox((v) => !v)}
+                      className="font-semibold text-[#52525B] underline-offset-2 hover:text-[#141416] hover:underline cursor-pointer"
+                    >
+                      {t.settings.linkOtherDevice}
+                    </button>
+                  </div>
                 </div>
 
                 {showLinkBox ? (

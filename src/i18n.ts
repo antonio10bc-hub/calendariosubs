@@ -197,6 +197,9 @@ export const COPY = {
       linkButton: 'Conectar',
       invalidCode: 'Código no válido (mínimo 16 caracteres)',
       linkedSuccess: 'Dispositivo vinculado y sincronizado',
+      cloudCountLabel: (n: number) =>
+        n === 1 ? '1 suscripción en la nube' : `${n} suscripciones en la nube`,
+      viewCloudJson: 'Ver JSON en la nube',
       done: 'Listo',
     },
     scriptable: {
@@ -236,6 +239,12 @@ export const COPY = {
     },
     jumpToToday: 'Volver a hoy',
     allPausedNote: 'Pausadas',
+    otherMonthsTitle: 'En otros meses',
+    viewMonth: 'Ver mes',
+    toastAdded: (name: string) => `${name} añadida`,
+    toastAddedMonth: (name: string, month: string) => `${name} añadida en ${month}`,
+    toastCleared: 'Suscripciones borradas',
+    toastLinked: 'Nube vinculada y sincronizada',
   },
   en: {
     appTitle: 'Calendario Subs',
@@ -354,6 +363,9 @@ export const COPY = {
       linkButton: 'Connect',
       invalidCode: 'Invalid code (minimum 16 characters)',
       linkedSuccess: 'Device linked and synced',
+      cloudCountLabel: (n: number) =>
+        n === 1 ? '1 subscription in cloud' : `${n} subscriptions in cloud`,
+      viewCloudJson: 'View cloud JSON',
       done: 'Done',
     },
     scriptable: {
@@ -393,5 +405,11 @@ export const COPY = {
     },
     jumpToToday: 'Jump to today',
     allPausedNote: 'Paused',
+    otherMonthsTitle: 'In other months',
+    viewMonth: 'View month',
+    toastAdded: (name: string) => `${name} added`,
+    toastAddedMonth: (name: string, month: string) => `${name} added in ${month}`,
+    toastCleared: 'Subscriptions cleared',
+    toastLinked: 'Cloud linked and synced',
   },
 } as const

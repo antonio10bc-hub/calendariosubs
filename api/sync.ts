@@ -7,8 +7,9 @@ const MAX_PAYLOAD_BYTES = 256 * 1024
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Id',
-  'Cache-Control': 'no-store, max-age=0',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Id, Cache-Control, Pragma',
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+  Pragma: 'no-cache',
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -97,10 +98,9 @@ export async function PUT(request: Request): Promise<Response> {
       return jsonResponse({ error: 'subscriptions must be an array' }, 400)
     }
 
-    const updatedAt =
-      typeof parsed.updatedAt === 'number' && Number.isFinite(parsed.updatedAt)
-        ? parsed.updatedAt
-        : Date.now()
+    // Always stamp with server-authoritative time so device clock skew
+    // between Mac and iPhone can never cause newer edits to be ignored.
+    const updatedAt = Date.now()
 
     const payload = {
       version: 1,
@@ -114,6 +114,7 @@ export async function PUT(request: Request): Promise<Response> {
       contentType: 'application/json',
       addRandomSuffix: false,
       allowOverwrite: true,
+      cacheControlMaxAge: 0,
     })
 
     metric('sync.requests', 1, { method: 'PUT', outcome: 'success' })

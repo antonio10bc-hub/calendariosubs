@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, ChevronDown, PauseCircle, Plus } from 'lucide-react'
+import { Calendar, Check, ChevronDown, PauseCircle, Plus } from 'lucide-react'
 import type { CurrencyCode, Language, RenewalOccurrence, SortMode, Subscription } from '../types'
 import { COPY, formatMoney, getShortMonthNames } from '../i18n'
 import { BrandIcon } from './BrandIcon'
 
 interface UpcomingSectionProps {
   occurrences: RenewalOccurrence[]
+  otherMonthsSubscriptions: Subscription[]
   pausedSubscriptions: Subscription[]
   sortMode: SortMode
   onChangeSortMode: (mode: SortMode) => void
@@ -14,6 +15,7 @@ interface UpcomingSectionProps {
   language: Language
   onEditSubscription: (sub: Subscription) => void
   onTogglePaid: (subId: string, dateKey: string, currentPaid: boolean) => void
+  onJumpToMonth: (month: number) => void
   onOpenAdd: () => void
 }
 
@@ -37,6 +39,7 @@ function sortOccurrences(items: RenewalOccurrence[], mode: SortMode): RenewalOcc
 
 export function UpcomingSection({
   occurrences,
+  otherMonthsSubscriptions,
   pausedSubscriptions,
   sortMode,
   onChangeSortMode,
@@ -44,6 +47,7 @@ export function UpcomingSection({
   language,
   onEditSubscription,
   onTogglePaid,
+  onJumpToMonth,
   onOpenAdd,
 }: UpcomingSectionProps) {
   const t = COPY[language]
@@ -306,6 +310,72 @@ export function UpcomingSection({
                 </button>
               </div>
             ))}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Active subscriptions renewing in other months (yearly/quarterly) so nothing is ever invisible */}
+      {otherMonthsSubscriptions.length > 0 ? (
+        <div className="mt-6">
+          <div className="mb-2.5 flex items-center justify-between px-0.5">
+            <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[#86868B]">
+              <Calendar className="h-3.5 w-3.5" />
+              <span>{t.otherMonthsTitle}</span>
+            </div>
+            <span className="text-[12px] font-semibold text-[#86868B] tabular-nums">
+              {otherMonthsSubscriptions.length}
+            </span>
+          </div>
+
+          <div className="overflow-hidden rounded-[22px] bg-white/85 shadow-[0_1px_2px_rgba(0,0,0,0.02),0_0_0_1px_rgba(0,0,0,0.03)]">
+            {otherMonthsSubscriptions.map((sub, idx) => {
+              const monthText = shortMonths[sub.billingMonth] ?? ''
+              const dateText =
+                language === 'es' ? `${sub.billingDay} ${monthText}` : `${monthText} ${sub.billingDay}`
+              return (
+                <div
+                  key={sub.id}
+                  className={`flex items-center gap-3 px-3.5 py-2.5 transition-colors hover:bg-white ${
+                    idx > 0 ? 'border-t border-black/[0.04]' : ''
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onEditSubscription(sub)}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
+                  >
+                    <BrandIcon
+                      brand={sub.brand}
+                      name={sub.name}
+                      customColor={sub.customColor}
+                      customEmoji={sub.customEmoji}
+                      size={35}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[14px] font-semibold text-[#141416]">
+                        {sub.name}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-[#86868B]">
+                        <span>{dateText}</span>
+                        <span>·</span>
+                        <span>{t.cycles[sub.cycle]}</span>
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-[14px] font-bold text-[#141416] tabular-nums">
+                      {formatMoney(sub.price, currency, language)}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onJumpToMonth(sub.billingMonth)}
+                    className="shrink-0 rounded-full bg-[#F2F2F5] px-2.5 py-1 text-[11px] font-semibold text-[#52525B] transition-colors hover:bg-[#E5E5EA] hover:text-[#141416] active:scale-95 cursor-pointer"
+                  >
+                    {t.viewMonth}
+                  </button>
+                </div>
+              )
+            })}
           </div>
         </div>
       ) : null}
