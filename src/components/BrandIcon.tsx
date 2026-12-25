@@ -11,7 +11,7 @@ interface BrandIconProps {
 }
 
 /**
- * Tactile iOS-style squircle brand icons designed to match Rema's calendar tiles.
+ * Tactile iOS-style squircle brand icons for the calendar tiles.
  */
 export const BrandIcon = memo(function BrandIcon({
   brand,

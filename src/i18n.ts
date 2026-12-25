@@ -81,7 +81,7 @@ export function getWeekdayLabels(language: Language, mondayFirst: boolean): stri
 
 export const COPY = {
   es: {
-    appTitle: 'Suscripciones',
+    appTitle: 'Calendario Subs',
     remainingThisMonth: 'Restante este mes',
     totalThisMonth: 'Total este mes',
     estimatedAnnual: 'Gasto anual estimado',
@@ -171,7 +171,7 @@ export const COPY = {
       dataSection: 'Datos y copia de seguridad',
       exportJson: 'Exportar JSON',
       importJson: 'Importar JSON',
-      loadDemo: 'Restaurar ejemplo Rema',
+      loadDemo: 'Restaurar datos de ejemplo',
       clearAll: 'Borrar todas',
       confirmClear: '¿Seguro que quieres borrar todas las suscripciones?',
       importedOk: 'Datos importados correctamente',
@@ -193,7 +193,7 @@ export const COPY = {
       codeCopied: '¡Código copiado!',
       syncNow: 'Sincronizar ahora',
       linkOtherDevice: 'Conectar con otro código',
-      linkPlaceholder: 'Pega el código rema_...',
+      linkPlaceholder: 'Pega el código csub_...',
       linkButton: 'Conectar',
       invalidCode: 'Código no válido (mínimo 16 caracteres)',
       linkedSuccess: 'Dispositivo vinculado y sincronizado',
@@ -201,7 +201,7 @@ export const COPY = {
     },
     scriptable: {
       title: 'Widget iOS (Scriptable)',
-      subtitle: 'Pon el calendario Rema en tu pantalla de inicio',
+      subtitle: 'Pon Calendario Subs en tu pantalla de inicio',
       autoSyncBadge: 'Auto-sincronización activa',
       autoSyncDesc: 'El widget actualiza tus cambios automáticamente desde la nube (con caché offline). Solo tienes que copiarlo una vez.',
       previewCaption: 'Vista previa — el widget se sincronizará solo con tu nube',
@@ -236,7 +236,7 @@ export const COPY = {
     allPausedNote: 'Pausadas',
   },
   en: {
-    appTitle: 'Subscriptions',
+    appTitle: 'Calendario Subs',
     remainingThisMonth: 'Remaining this month',
     totalThisMonth: 'Total this month',
     estimatedAnnual: 'Estimated yearly spend',
@@ -326,7 +326,7 @@ export const COPY = {
       dataSection: 'Data & backup',
       exportJson: 'Export JSON',
       importJson: 'Import JSON',
-      loadDemo: 'Restore Rema demo',
+      loadDemo: 'Restore sample data',
       clearAll: 'Clear all',
       confirmClear: 'Are you sure you want to delete all subscriptions?',
       importedOk: 'Backup imported successfully',
@@ -348,7 +348,7 @@ export const COPY = {
       codeCopied: 'Code copied!',
       syncNow: 'Sync now',
       linkOtherDevice: 'Connect with another code',
-      linkPlaceholder: 'Paste rema_... code',
+      linkPlaceholder: 'Paste csub_... code',
       linkButton: 'Connect',
       invalidCode: 'Invalid code (minimum 16 characters)',
       linkedSuccess: 'Device linked and synced',
@@ -356,7 +356,7 @@ export const COPY = {
     },
     scriptable: {
       title: 'iOS Widget (Scriptable)',
-      subtitle: 'Add the Rema calendar to your iPhone Home Screen',
+      subtitle: 'Add Calendario Subs to your iPhone Home Screen',
       autoSyncBadge: 'Auto-sync enabled',
       autoSyncDesc: 'The widget fetches your changes automatically from the cloud (with offline cache). Copy it once and forget it.',
       previewCaption: 'Live preview — widget stays automatically synced with your cloud',

@@ -7,7 +7,7 @@ const MAX_PAYLOAD_BYTES = 256 * 1024
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Rema-Sync-Id',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Id',
   'Cache-Control': 'no-store, max-age=0',
 }
 
@@ -23,7 +23,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function extractSyncId(request: Request): string | null {
   const url = new URL(request.url)
-  const raw = url.searchParams.get('id') || request.headers.get('x-rema-sync-id') || ''
+  const raw = url.searchParams.get('id') || request.headers.get('x-sync-id') || ''
   const trimmed = raw.trim()
   return SYNC_ID_RE.test(trimmed) ? trimmed : null
 }

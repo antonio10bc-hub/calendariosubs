@@ -1,6 +1,6 @@
 {
-  "name": "Rema — Suscripciones",
-  "short_name": "Rema",
+  "name": "Calendario Subs",
+  "short_name": "Calendario Subs",
   "description": "Control visual de suscripciones con calendario táctil e inteligente",
   "start_url": "/",
   "display": "standalone",

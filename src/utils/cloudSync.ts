@@ -1,7 +1,7 @@
 import type { AppSettings, Subscription } from '../types'
 
-export const SYNC_ID_STORAGE_KEY = 'rema_sync_id_v1'
-export const UPDATED_AT_STORAGE_KEY = 'rema_updated_at_v1'
+export const SYNC_ID_STORAGE_KEY = 'calendariosubs_sync_id_v1'
+export const UPDATED_AT_STORAGE_KEY = 'calendariosubs_updated_at_v1'
 
 const SYNC_ID_RE = /^[a-zA-Z0-9_-]{16,64}$/
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
@@ -33,7 +33,7 @@ export function generateSyncId(): string {
   for (let i = 0; i < bytes.length; i++) {
     suffix += ALPHABET[bytes[i] % ALPHABET.length]
   }
-  return `rema_${suffix}`
+  return `csub_${suffix}`
 }
 
 /**

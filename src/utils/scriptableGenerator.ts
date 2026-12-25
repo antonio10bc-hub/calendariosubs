@@ -12,7 +12,7 @@ export interface ScriptableOptions {
 
 /**
  * Generates a 100% self-contained iOS Scriptable widget script that renders
- * the Rema spiral-bound subscription calendar using native DrawContext graphics.
+ * the Calendario Subs spiral-bound subscription calendar using native DrawContext graphics.
  * When syncUrl is provided, the widget automatically fetches fresh subscriptions
  * and settings from the cloud on every refresh, with automatic offline caching!
  */
@@ -55,7 +55,7 @@ export function generateScriptableScript(
 // icon-color: deep-gray; icon-glyph: calendar-alt;
 
 // ============================================================
-// Rema — Widget de Calendario de Suscripciones para Scriptable
+// Calendario Subs — Widget de Calendario de Suscripciones para Scriptable
 // Sincronización automática en la nube + caché offline en iPhone
 // Compatible con tamaños: Grande (4x4), Mediano (4x2) y Pequeño (2x2)
 // ============================================================
@@ -70,7 +70,7 @@ async function loadSyncedData() {
   let cachePath = null;
   try {
     fm = FileManager.local();
-    cachePath = fm.joinPath(fm.documentsDirectory(), 'rema-subs-cache.json');
+    cachePath = fm.joinPath(fm.documentsDirectory(), 'calendariosubs-cache.json');
   } catch (e) {}
 
   if (CONFIG.syncUrl) {
@@ -139,7 +139,7 @@ const WEEKDAYS_MON = {
 };
 const LABELS = {
   es: {
-    title: 'Suscripciones',
+    title: 'Calendario Subs',
     remaining: 'Restante este mes',
     upcoming: 'Próximas',
     allPaid: 'Todo pagado este mes',
@@ -147,7 +147,7 @@ const LABELS = {
     tomorrow: 'Mañana',
   },
   en: {
-    title: 'Subscriptions',
+    title: 'Calendario Subs',
     remaining: 'Remaining this month',
     upcoming: 'Upcoming',
     allPaid: 'All paid this month',

@@ -93,7 +93,7 @@ export function UpcomingSection({
 
   return (
     <section className="mt-5 pb-10 safe-pb">
-      {/* Section Header matching Rema ("Upcoming" + "By date v" + quick add pill) */}
+      {/* Section Header ("Upcoming" + "By date v" + quick add pill) */}
       <div className="mb-3 flex items-center justify-between px-0.5">
         <div className="flex items-center gap-2">
           <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#141416]">{t.upcoming}</h2>

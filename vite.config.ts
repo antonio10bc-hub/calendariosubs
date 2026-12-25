@@ -22,7 +22,7 @@ function localSyncMockPlugin(): Plugin {
   const store = new Map<string, string>()
 
   return {
-    name: 'rema-local-sync-mock',
+    name: 'calendariosubs-local-sync-mock',
     configureServer(server) {
       server.middlewares.use('/api/sync', (rawReq, rawRes, next) => {
         const req = rawReq as unknown as DevIncomingMessage

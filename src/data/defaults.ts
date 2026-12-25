@@ -7,7 +7,7 @@ function toDateKey(year: number, month: number, day: number): string {
 }
 
 /**
- * Creates a Rema-inspired demo set anchored gracefully to the current month
+ * Creates a curated sample subscription set anchored gracefully to the current month
  * so that past days show green checkmarks, one upcoming day showcases the
  * 3-card stacked renewal interaction (Spotify + ChatGPT + Netflix),
  * and the remaining balance totals 58.97!

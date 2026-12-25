@@ -130,7 +130,7 @@ export function ScriptableModal({
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = 'Rema-Calendario-Widget.js'
+    a.download = 'Calendario-Subs-Widget.js'
     a.click()
     URL.revokeObjectURL(url)
   }

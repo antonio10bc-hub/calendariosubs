@@ -41,20 +41,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Spiral Desk Calendar Hardware Styling */
-.calendar-paper-shell {
+/* Spiral Desk Calendar Hardware & 3D Flip Stage */
+.calendar-pad-wrapper {
   position: relative;
-  background: #ffffff;
   border-radius: 26px;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.03),
-    0 10px 26px -6px rgba(0, 0, 0, 0.065),
-    0 0 0 1px rgba(0, 0, 0, 0.035);
 }
 
-/* Layered paper pages beneath the calendar card (just like the Rema desk pad!) */
-.calendar-paper-shell::before,
-.calendar-paper-shell::after {
+/* Layered paper pages beneath the calendar pad */
+.calendar-pad-wrapper::before,
+.calendar-pad-wrapper::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -64,7 +59,7 @@
   border-bottom-right-radius: 24px;
 }
 
-.calendar-paper-shell::before {
+.calendar-pad-wrapper::before {
   bottom: -4px;
   width: calc(100% - 14px);
   height: 18px;
@@ -75,7 +70,7 @@
   z-index: -1;
 }
 
-.calendar-paper-shell::after {
+.calendar-pad-wrapper::after {
   bottom: -7.5px;
   width: calc(100% - 28px);
   height: 14px;
@@ -86,7 +81,48 @@
   z-index: -2;
 }
 
-/* Individual metallic binder ring */
+.calendar-flip-stage {
+  position: relative;
+  z-index: 10;
+  perspective: 1180px;
+  perspective-origin: 50% 16%;
+}
+
+.calendar-paper-sheet {
+  position: relative;
+  background: #ffffff;
+  border-radius: 26px;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.03),
+    0 10px 26px -6px rgba(0, 0, 0, 0.065),
+    0 0 0 1px rgba(0, 0, 0, 0.038);
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+.calendar-sheet-front {
+  position: relative;
+  border-radius: 26px;
+  background: #ffffff;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.calendar-sheet-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 26px;
+  background: linear-gradient(180deg, #f3f3f6 0%, #fafafc 45%, #efeff3 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 0 0 1px rgba(0, 0, 0, 0.05);
+  transform: rotateX(180deg);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  pointer-events: none;
+}
+
+/* Individual metallic binder ring & punch hole */
 .spiral-hole {
   width: 9px;
   height: 9px;

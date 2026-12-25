@@ -22,8 +22,8 @@ import { InsightsModal } from './components/InsightsModal'
 import { SettingsModal } from './components/SettingsModal'
 import { ScriptableModal } from './components/ScriptableModal'
 
-const SUBS_STORAGE_KEY = 'rema_subscriptions_v1'
-const SETTINGS_STORAGE_KEY = 'rema_settings_v1'
+const SUBS_STORAGE_KEY = 'calendariosubs_subscriptions_v1'
+const SETTINGS_STORAGE_KEY = 'calendariosubs_settings_v1'
 
 const DEFAULT_SETTINGS: AppSettings = {
   language: 'es',
@@ -114,7 +114,7 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.lang = settings.language
-    document.title = settings.language === 'es' ? 'Rema — Suscripciones' : 'Rema — Subscriptions'
+    document.title = 'Calendario Subs'
   }, [settings.language])
 
   // Pull from cloud vault (reused on mount, tab focus, online, and manual sync)
@@ -395,7 +395,7 @@ export function App() {
     <div className="flex min-h-[100dvh] w-full justify-center sm:py-6">
       {/* Main mobile-first app surface */}
       <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-[#F5F5F7] px-4 safe-pt sm:min-h-[820px] sm:rounded-[40px] sm:shadow-[0_24px_70px_-15px_rgba(0,0,0,0.14),0_0_0_1px_rgba(0,0,0,0.05)]">
-        {/* Global dismissible focus veil when DayPopover is open (matches Rema screenshot 2!) */}
+        {/* Global dismissible focus veil when DayPopover is open */}
         <AnimatePresence>
           {activePopover ? (
             <motion.div
@@ -450,7 +450,7 @@ export function App() {
         </header>
 
         {/* Hero Remaining / Total Figure */}
-        <section className="relative z-20 mt-3 mb-4 flex flex-col items-center text-center">
+        <section className="relative z-10 mt-3 mb-4 flex flex-col items-center text-center">
           <button
             type="button"
             onClick={handleCycleHeroMode}
