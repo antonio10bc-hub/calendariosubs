@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Check, Cloud, Code2, Copy, Download, ExternalLink, Smartphone, X } from 'lucide-react'
-import type { AppSettings, RenewalOccurrence, Subscription } from '../types'
+import type {
+  AppSettings,
+  RenewalOccurrence,
+  ScriptableIconStyle,
+  ScriptableWidgetSize,
+  ScriptableWidgetTheme,
+  Subscription,
+} from '../types'
 import { COPY, formatMoney, getMonthNames, getShortMonthNames, getWeekdayLabels } from '../i18n'
 import { buildCalendarGrid } from '../utils/billing'
 import { buildMagicLink, buildSyncApiUrl, type SyncStatus } from '../utils/cloudSync'
-import {
-  generateScriptableScript,
-  type ScriptableIconStyle,
-  type ScriptableWidgetSize,
-  type ScriptableWidgetTheme,
-} from '../utils/scriptableGenerator'
+import { generateScriptableLoader } from '../utils/scriptableLoader'
 import { SERVICE_PRESETS } from '../data/presets'
 import { BrandIcon } from './BrandIcon'
 
@@ -19,10 +21,10 @@ interface ScriptableModalProps {
   year: number
   month: number
   occurrences: RenewalOccurrence[]
-  subscriptions: Subscription[]
   settings: AppSettings
   syncId: string
   syncStatus: SyncStatus
+  onUpdateSettings: (patch: Partial<AppSettings>) => void
   onEnsureSynced: () => Promise<void>
   onClose: () => void
 }
@@ -85,10 +87,10 @@ export function ScriptableModal({
   year,
   month,
   occurrences,
-  subscriptions,
   settings,
   syncId,
   syncStatus,
+  onUpdateSettings,
   onEnsureSynced,
   onClose,
 }: ScriptableModalProps) {
@@ -98,8 +100,7 @@ export function ScriptableModal({
   const weekdays = getWeekdayLabels(settings.language, settings.weekStartsOnMonday)
 
   const [size, setSize] = useState<ScriptableWidgetSize>('large')
-  const [theme, setTheme] = useState<ScriptableWidgetTheme>('light')
-  const [iconStyle, setIconStyle] = useState<ScriptableIconStyle>('icons')
+  const { widgetTheme: theme, widgetIconStyle: iconStyle } = settings
   const [baseOrigin, setBaseOrigin] = useState<string>(getDefaultOrigin)
   const [showCode, setShowCode] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -114,22 +115,12 @@ export function ScriptableModal({
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
-  const effectiveOrigin = baseOrigin.trim() || DEFAULT_PROD_ORIGIN
+  const effectiveOrigin = baseOrigin.trim().replace(/\/+$/, '') || DEFAULT_PROD_ORIGIN
   const syncUrl = buildSyncApiUrl(effectiveOrigin, syncId)
   const appUrl = buildMagicLink(effectiveOrigin, syncId)
-  const iconsBaseUrl = `${effectiveOrigin.replace(/\/+$/, '')}/icons`
-
   const scriptCode = useMemo(
-    () =>
-      generateScriptableScript(subscriptions, settings, {
-        previewSize: size,
-        theme,
-        iconStyle,
-        iconsBaseUrl,
-        appUrl,
-        syncUrl,
-      }),
-    [subscriptions, settings, size, theme, iconStyle, iconsBaseUrl, appUrl, syncUrl]
+    () => generateScriptableLoader({ origin: effectiveOrigin, syncUrl, appUrl, previewSize: size }),
+    [effectiveOrigin, syncUrl, appUrl, size]
   )
 
   const previewData = useMemo(() => {
@@ -552,7 +543,7 @@ export function ScriptableModal({
                       <button
                         key={th}
                         type="button"
-                        onClick={() => setTheme(th)}
+                        onClick={() => onUpdateSettings({ widgetTheme: th })}
                         className={`rounded-lg py-1.5 text-[12px] font-semibold transition-all cursor-pointer ${
                           theme === th
                             ? 'bg-white text-[#141416] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
@@ -575,7 +566,7 @@ export function ScriptableModal({
                       <button
                         key={st}
                         type="button"
-                        onClick={() => setIconStyle(st)}
+                        onClick={() => onUpdateSettings({ widgetIconStyle: st })}
                         className={`rounded-lg py-1.5 text-[12px] font-semibold transition-all cursor-pointer ${
                           iconStyle === st
                             ? 'bg-white text-[#141416] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
@@ -667,9 +658,6 @@ export function ScriptableModal({
                   <span className="flex items-center gap-2">
                     <Code2 className="h-4 w-4" />
                     <span>{showCode ? t.scriptable.hideCode : t.scriptable.showCode}</span>
-                  </span>
-                  <span className="text-[11px] font-medium text-[#86868B] tabular-nums">
-                    {subscriptions.filter((s) => s.active).length} {t.scriptable.syncedSubs}
                   </span>
                 </button>
                 {showCode ? (

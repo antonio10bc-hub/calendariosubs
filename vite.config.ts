@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { WIDGET_SOURCE } from './src/utils/scriptableGenerator'
 
 interface DevIncomingMessage {
   url?: string
@@ -82,8 +83,25 @@ function localSyncMockPlugin(): Plugin {
   }
 }
 
+/** Publishes the Scriptable widget at /widget.js, in dev and in the build. */
+function widgetScriptPlugin(): Plugin {
+  return {
+    name: 'calendariosubs-widget-script',
+    configureServer(server) {
+      server.middlewares.use('/widget.js', (_req, rawRes) => {
+        const res = rawRes as unknown as DevServerResponse
+        res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
+        res.end(WIDGET_SOURCE)
+      })
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'widget.js', source: WIDGET_SOURCE })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), localSyncMockPlugin()],
+  plugins: [react(), tailwindcss(), localSyncMockPlugin(), widgetScriptPlugin()],
   server: {
     host: true,
     port: 5173,

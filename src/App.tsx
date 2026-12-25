@@ -32,6 +32,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   language: 'es',
   currency: 'EUR',
   weekStartsOnMonday: true,
+  widgetTheme: 'light',
+  widgetIconStyle: 'icons',
 }
 
 function loadInitialSubscriptions(): Subscription[] {
@@ -663,10 +665,10 @@ export function App() {
           year={viewYear}
           month={viewMonth}
           occurrences={monthOccurrences}
-          subscriptions={subscriptions}
           settings={settings}
           syncId={syncId}
           syncStatus={syncStatus}
+          onUpdateSettings={handleUpdateSettings}
           onEnsureSynced={handleEnsureSynced}
           onClose={() => setScriptableOpen(false)}
         />

@@ -67,8 +67,14 @@ export interface RenewalOccurrence {
   daysFromToday: number
 }
 
+export type ScriptableWidgetSize = 'large' | 'medium' | 'small'
+export type ScriptableWidgetTheme = 'light' | 'dark' | 'auto'
+export type ScriptableIconStyle = 'icons' | 'color'
+
 export interface AppSettings {
   language: Language
   currency: CurrencyCode
   weekStartsOnMonday: boolean
+  widgetTheme: ScriptableWidgetTheme
+  widgetIconStyle: ScriptableIconStyle
 }

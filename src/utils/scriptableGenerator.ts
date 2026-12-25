@@ -1,73 +1,11 @@
-import type { AppSettings, Subscription } from '../types'
-
-export type ScriptableWidgetSize = 'large' | 'medium' | 'small'
-export type ScriptableWidgetTheme = 'light' | 'dark' | 'auto'
-export type ScriptableIconStyle = 'icons' | 'color'
-
-export interface ScriptableOptions {
-  previewSize: ScriptableWidgetSize
-  theme: ScriptableWidgetTheme
-  iconStyle?: ScriptableIconStyle
-  iconsBaseUrl?: string
-  appUrl?: string
-  syncUrl?: string
-}
-
 /**
- * Generates a 100% self-contained iOS Scriptable widget script that renders
- * the Calendario Subs spiral-bound subscription calendar using native DrawContext graphics.
- * When syncUrl is provided, the widget automatically fetches fresh subscriptions
- * and settings from the cloud on every refresh, with automatic offline caching!
+ * Source of the iOS Scriptable widget, published at /widget.js by the Vite build.
+ * The loader in scriptableLoader.ts downloads it on every refresh and runs it with
+ * CONFIG, config and Script as arguments. Installed loaders cannot be updated, so
+ * keep the first line and those three arguments working.
  */
-export function generateScriptableScript(
-  subscriptions: Subscription[],
-  settings: AppSettings,
-  options: ScriptableOptions
-): string {
-  const activeSubs = subscriptions
-    .filter((s) => s.active)
-    .map((s) => ({
-      id: s.id,
-      name: s.name,
-      brand: s.brand,
-      price: s.price,
-      cycle: s.cycle,
-      billingDay: s.billingDay,
-      billingMonth: s.billingMonth,
-      startDate: s.startDate,
-      customColor: s.customColor || '#18181B',
-      customEmoji: s.customEmoji || '',
-      paidOverrides: s.paidOverrides || {},
-    }))
-
-  const configObj = {
-    language: settings.language,
-    currency: settings.currency,
-    weekStartsOnMonday: settings.weekStartsOnMonday,
-    theme: options.theme,
-    previewSize: options.previewSize,
-    iconStyle: options.iconStyle || 'icons',
-    iconsBaseUrl: options.iconsBaseUrl?.trim().replace(/\/+$/, '') || 'https://calendariosubs.vercel.app/icons',
-    syncUrl: options.syncUrl?.trim() || '',
-    appUrl: options.appUrl?.trim() || '',
-  }
-
-  const subsJson = JSON.stringify(activeSubs, null, 2)
-  const configJson = JSON.stringify(configObj, null, 2)
-
-  return `// Variables used by Scriptable.
-// These must be at the very top of the file. Do not edit.
-// icon-color: deep-gray; icon-glyph: calendar-alt;
-
-// ============================================================
-// Calendario Subs — Widget de Calendario de Suscripciones para Scriptable
-// Sincronización automática en la nube + caché offline en iPhone
+export const WIDGET_SOURCE = `// calendariosubs-widget
 // Compatible con tamaños: Grande (4x4), Mediano (4x2) y Pequeño (2x2)
-// ============================================================
-
-const CONFIG = ${configJson};
-
-const FALLBACK_SUBSCRIPTIONS = ${subsJson};
 
 // --- Carga automática desde la nube con caché offline ---
 async function loadSyncedData() {
@@ -127,7 +65,7 @@ async function loadSyncedData() {
   }
 
   return {
-    subscriptions: FALLBACK_SUBSCRIPTIONS,
+    subscriptions: [],
     settings: null,
     synced: false,
   };
@@ -135,6 +73,9 @@ async function loadSyncedData() {
 
 const LIVE = await loadSyncedData();
 const SUBSCRIPTIONS = LIVE.subscriptions;
+const SETTINGS = LIVE.settings || {};
+const THEME = SETTINGS.widgetTheme || 'light';
+const ICON_STYLE = SETTINGS.widgetIconStyle || 'icons';
 
 // --- Precarga de imágenes PNG reales de iconos (con caché local en iPhone) ---
 const KNOWN_BRAND_ICONS = new Set([
@@ -144,7 +85,7 @@ const KNOWN_BRAND_ICONS = new Set([
 
 async function loadBrandImages(subs) {
   const map = {};
-  if (CONFIG.iconStyle === 'color' || !CONFIG.iconsBaseUrl) return map;
+  if (ICON_STYLE === 'color' || !CONFIG.iconsBaseUrl) return map;
 
   let fm = null;
   try {
@@ -196,12 +137,9 @@ async function loadBrandImages(subs) {
 }
 
 const BRAND_IMAGES = await loadBrandImages(SUBSCRIPTIONS);
-const EFFECTIVE_LANG = (LIVE.settings && LIVE.settings.language) || CONFIG.language;
-const EFFECTIVE_CURRENCY = (LIVE.settings && LIVE.settings.currency) || CONFIG.currency;
-const EFFECTIVE_MONDAY_FIRST =
-  LIVE.settings && typeof LIVE.settings.weekStartsOnMonday === 'boolean'
-    ? LIVE.settings.weekStartsOnMonday
-    : CONFIG.weekStartsOnMonday;
+const EFFECTIVE_LANG = SETTINGS.language || 'es';
+const EFFECTIVE_CURRENCY = SETTINGS.currency || 'EUR';
+const EFFECTIVE_MONDAY_FIRST = SETTINGS.weekStartsOnMonday !== false;
 
 // --- Internacionalización y formato ---
 const MONTHS = {
@@ -315,8 +253,8 @@ function getMonthOccurrences(year, month, now) {
 
 // --- Paleta (Claro / Oscuro / Automático) ---
 function isDarkMode() {
-  if (CONFIG.theme === 'dark') return true;
-  if (CONFIG.theme === 'light') return false;
+  if (THEME === 'dark') return true;
+  if (THEME === 'light') return false;
   try {
     return Device.isUsingDarkAppearance();
   } catch (e) {
@@ -417,7 +355,7 @@ function drawBrandTile(ctx, sub, x, y, size) {
   const r = size * 0.28;
 
   // 1) Modo "Iconos de marca": dibuja la imagen PNG real idéntica a la web
-  if (CONFIG.iconStyle !== 'color' && sub && BRAND_IMAGES[sub.brand]) {
+  if (ICON_STYLE !== 'color' && sub && BRAND_IMAGES[sub.brand]) {
     ctx.drawImageInRect(BRAND_IMAGES[sub.brand], new Rect(x, y, size, size));
     return;
   }
@@ -428,7 +366,7 @@ function drawBrandTile(ctx, sub, x, y, size) {
   strokeRoundRect(ctx, x, y, size, size, r, new Color('#000000', 0.14), 0.7);
 
   // En modo "Solo color", ficha limpia del color predominante (sin texto ni recortes)
-  if (CONFIG.iconStyle === 'color') {
+  if (ICON_STYLE === 'color') {
     return;
   }
 
@@ -934,4 +872,3 @@ if (config.runsInWidget) {
 }
 Script.complete();
 `
-}
