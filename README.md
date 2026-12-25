@@ -2,7 +2,7 @@
 
 App web móvil / PWA inspirada en **Rema** para llevar el control visual de tus suscripciones, con sincronización automática en la nube y widget nativo de iOS mediante **Scriptable**.
 
-🌐 **Demo en producción:** https://rema-subscriptions.vercel.app
+🌐 **Demo en producción:** https://calendariosubs.vercel.app
 
 ## Características
 

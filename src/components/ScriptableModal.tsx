@@ -27,7 +27,7 @@ interface ScriptableModalProps {
 
 const SIZES: ScriptableWidgetSize[] = ['large', 'medium', 'small']
 const THEMES: ScriptableWidgetTheme[] = ['light', 'dark', 'auto']
-const DEFAULT_PROD_ORIGIN = 'https://rema-subscriptions.vercel.app'
+const DEFAULT_PROD_ORIGIN = 'https://calendariosubs.vercel.app'
 
 function getDefaultOrigin(): string {
   if (typeof window === 'undefined') return DEFAULT_PROD_ORIGIN
