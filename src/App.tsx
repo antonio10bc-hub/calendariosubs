@@ -110,8 +110,12 @@ export function App() {
   }, [])
 
   const today = useMemo(() => new Date(), [])
-  const [viewYear, setViewYear] = useState(() => today.getFullYear())
-  const [viewMonth, setViewMonth] = useState(() => today.getMonth())
+  const [viewDate, setViewDate] = useState(() => ({
+    year: today.getFullYear(),
+    month: today.getMonth(),
+  }))
+  const viewYear = viewDate.year
+  const viewMonth = viewDate.month
   const [monthDirection, setMonthDirection] = useState(0)
 
   const [activePopover, setActivePopover] = useState<PopoverAnchor | null>(null)
@@ -393,25 +397,21 @@ export function App() {
   const handlePrevMonth = useCallback(() => {
     setMonthDirection(-1)
     setActivePopover(null)
-    setViewMonth((m) => {
-      if (m === 0) {
-        setViewYear((y) => y - 1)
-        return 11
-      }
-      return m - 1
-    })
+    setViewDate((prev) =>
+      prev.month === 0
+        ? { year: prev.year - 1, month: 11 }
+        : { year: prev.year, month: prev.month - 1 }
+    )
   }, [])
 
   const handleNextMonth = useCallback(() => {
     setMonthDirection(1)
     setActivePopover(null)
-    setViewMonth((m) => {
-      if (m === 11) {
-        setViewYear((y) => y + 1)
-        return 0
-      }
-      return m + 1
-    })
+    setViewDate((prev) =>
+      prev.month === 11
+        ? { year: prev.year + 1, month: 0 }
+        : { year: prev.year, month: prev.month + 1 }
+    )
   }, [])
 
   const handleJumpToToday = useCallback(() => {
@@ -423,8 +423,7 @@ export function App() {
       targetYear > viewYear || (targetYear === viewYear && targetMonth > viewMonth) ? 1 : -1
     )
     setActivePopover(null)
-    setViewYear(targetYear)
-    setViewMonth(targetMonth)
+    setViewDate({ year: targetYear, month: targetMonth })
   }, [viewYear, viewMonth])
 
   const handleJumpToMonth = useCallback(
@@ -432,7 +431,7 @@ export function App() {
       if (targetMonth === viewMonth) return
       setMonthDirection(targetMonth > viewMonth ? 1 : -1)
       setActivePopover(null)
-      setViewMonth(targetMonth)
+      setViewDate((prev) => ({ year: prev.year, month: targetMonth }))
     },
     [viewMonth]
   )
@@ -500,7 +499,7 @@ export function App() {
         if (!appearsInView && createdSub.active) {
           const targetMonth = createdSub.billingMonth
           setMonthDirection(targetMonth > viewMonth ? 1 : -1)
-          setViewMonth(targetMonth)
+          setViewDate((prev) => ({ year: prev.year, month: targetMonth }))
           const monthNames = getMonthNames(latestSettingsRef.current.language)
           showToast(currentCopy.toastAddedMonth(createdSub.name, monthNames[targetMonth] || ''))
         } else {
@@ -629,18 +628,20 @@ export function App() {
             title={t.tapToCycleMetric}
             className="group flex flex-col items-center rounded-2xl px-4 py-1 transition-transform active:scale-[0.97] cursor-pointer"
           >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={`${heroMode}-${heroValue.toFixed(2)}-${settings.currency}`}
-                initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                transition={{ duration: 0.18, ease: 'easeOut' }}
-                className="text-[44px] font-extrabold leading-[1.08] tracking-[-0.035em] text-[#141416] tabular-nums"
-              >
-                {formatMoney(heroValue, settings.currency, settings.language)}
-              </motion.div>
-            </AnimatePresence>
+            <div className="relative flex h-[48px] items-center justify-center">
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.div
+                  key={`${heroMode}-${heroValue.toFixed(2)}-${settings.currency}`}
+                  initial={{ opacity: 0, y: 5, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -5, scale: 0.985 }}
+                  transition={{ duration: 0.16, ease: 'easeOut' }}
+                  className="text-[44px] font-extrabold leading-[1.08] tracking-[-0.035em] text-[#141416] tabular-nums"
+                >
+                  {formatMoney(heroValue, settings.currency, settings.language)}
+                </motion.div>
+              </AnimatePresence>
+            </div>
 
             <span className="mt-1.5 inline-flex items-center gap-1 text-[13.5px] font-medium text-[#86868B] transition-colors group-hover:text-[#52525B]">
               {heroLabel}

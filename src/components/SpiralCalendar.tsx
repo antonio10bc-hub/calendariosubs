@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react'
-import { AnimatePresence, motion, type Variants } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion, type Variants } from 'framer-motion'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { CurrencyCode, Language, RenewalOccurrence, Subscription } from '../types'
 import { COPY, getMonthNames, getWeekdayLabels } from '../i18n'
@@ -29,78 +29,99 @@ interface SpiralCalendarProps {
 const SPIRAL_RINGS = Array.from({ length: 12 }, (_, i) => i)
 
 /**
- * Physical 3D spiral-ring desk calendar page turn:
- * - Forward (dir >= 0): the outgoing sheet hinges at the top spiral rings and flips UP & OVER (+rotateX),
- *   revealing the new month's sheet already resting flat underneath with a realistic cast shadow clearing away.
- * - Backward (dir < 0): the incoming previous month's sheet swings DOWN from over the spiral rings (+rotateX -> 0)
- *   and settles crisply onto the desk pad over the outgoing sheet.
+ * Tactile 3D spiral-ring desk calendar page turn:
+ * - Forward (dir >= 0): the outgoing sheet peels smoothly up & over the 12 spiral rings (+rotateX 0° → 152°),
+ *   catching a traveling paper sheen as it rises while the incoming sheet lifts crisply from the stack
+ *   beneath a retracting cast shadow.
+ * - Backward (dir < 0): the previous month's sheet arches down from behind the spiral rings (148° → -1.6° → 0°),
+ *   landing with an organic micro-cushioned paper settle.
+ * NOTE: opacity is NEVER animated on .calendar-paper-sheet itself so preserve-3d stays unflattened!
  */
 const sheetVariants: Variants = {
   enter: (dir: number) =>
     dir >= 0
       ? {
           rotateX: 0,
-          y: 0,
-          scale: 0.992,
+          y: 4,
+          scale: 0.984,
           zIndex: 10,
         }
       : {
-          rotateX: 126,
-          y: -8,
-          scale: 0.985,
+          rotateX: 132,
+          y: -6,
+          scale: 0.986,
           zIndex: 25,
         },
-  center: {
-    rotateX: 0,
-    y: 0,
-    scale: 1,
-    zIndex: 15,
-    transition: {
-      rotateX: { duration: 0.56, ease: [0.22, 0.92, 0.28, 1] },
-      y: { duration: 0.52, ease: [0.22, 0.92, 0.28, 1] },
-      scale: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
-    },
-  },
+  center: (dir: number) =>
+    dir >= 0
+      ? {
+          rotateX: 0,
+          y: 0,
+          scale: 1,
+          zIndex: 15,
+          transition: {
+            y: { duration: 0.52, ease: [0.22, 1, 0.36, 1] },
+            scale: { duration: 0.52, ease: [0.22, 1, 0.36, 1] },
+            rotateX: { duration: 0.46, ease: [0.22, 1, 0.36, 1] },
+          },
+        }
+      : {
+          rotateX: [132, 26, -1.4, 0],
+          y: [-6, -1, 0.5, 0],
+          scale: [0.986, 1.003, 1, 1],
+          zIndex: 15,
+          transition: {
+            rotateX: { duration: 0.6, times: [0, 0.56, 0.88, 1], ease: [0.2, 0.9, 0.28, 1] },
+            y: { duration: 0.6, times: [0, 0.56, 0.88, 1], ease: [0.2, 0.9, 0.28, 1] },
+            scale: { duration: 0.6, times: [0, 0.56, 0.88, 1], ease: 'easeOut' },
+          },
+        },
   exit: (dir: number) =>
     dir >= 0
       ? {
-          rotateX: 128,
-          y: -8,
-          scale: 0.985,
+          rotateX: [0, 14, 144],
+          y: [0, -2, -7],
+          scale: [1, 1.004, 0.984],
           zIndex: 25,
           transition: {
-            rotateX: { duration: 0.54, ease: [0.32, 0.04, 0.22, 1] },
-            y: { duration: 0.54, ease: [0.32, 0.04, 0.22, 1] },
-            scale: { duration: 0.54, ease: 'easeInOut' },
+            rotateX: { duration: 0.58, times: [0, 0.16, 1], ease: [0.34, 0.04, 0.2, 1] },
+            y: { duration: 0.58, times: [0, 0.16, 1], ease: [0.34, 0.04, 0.2, 1] },
+            scale: { duration: 0.58, times: [0, 0.16, 1], ease: 'easeInOut' },
           },
         }
       : {
           rotateX: 0,
-          y: 0,
-          scale: 0.992,
+          y: 3,
+          scale: 0.986,
           zIndex: 10,
           transition: {
-            duration: 0.52,
+            duration: 0.54,
+            ease: [0.22, 1, 0.36, 1],
           },
         },
 }
 
+const reducedSheetVariants: Variants = {
+  enter: { opacity: 0, y: 4, zIndex: 15 },
+  center: { opacity: 1, y: 0, zIndex: 15, transition: { duration: 0.2 } },
+  exit: { opacity: 0, y: -4, zIndex: 10, transition: { duration: 0.16 } },
+}
+
 /**
- * Animates the blank matte paper underside smoothly out as it finishes swinging
- * past 105° over the top spiral rings (applied on the child face so the parent's
- * preserve-3d + backface-visibility are NEVER flattened by opacity < 1!).
+ * Feathers the blank matte cardstock underside gracefully as it arches past 95°–144°
+ * over the spiral coil (combined with CSS mask fade on the far tip so the hero stays crystal clear).
  */
 const backFaceVariants: Variants = {
   enter: (dir: number) => ({
     opacity: dir >= 0 ? 1 : 0,
   }),
-  center: {
-    opacity: 1,
-    transition: { duration: 0.22, ease: 'easeOut' },
-  },
+  center: (dir: number) => ({
+    opacity: dir >= 0 ? 1 : [0, 0.9, 1, 1],
+    transition: { duration: 0.58, times: [0, 0.2, 0.42, 1], ease: 'easeOut' },
+  }),
   exit: (dir: number) => ({
-    opacity: dir >= 0 ? [1, 1, 0] : 0,
-    transition: { duration: 0.54, times: [0, 0.72, 1], ease: 'easeIn' },
+    opacity: dir >= 0 ? [1, 1, 0.58, 0] : 0,
+    transition: { duration: 0.58, times: [0, 0.44, 0.72, 1], ease: 'easeIn' },
   }),
 }
 
@@ -112,42 +133,76 @@ const frontFaceVariants: Variants = {
       ? { opacity: 1 }
       : {
           opacity: [1, 1, 0],
-          transition: { duration: 0.52, times: [0, 0.85, 1] },
+          transition: { duration: 0.54, times: [0, 0.9, 1] },
         },
 }
 
 /**
- * Cast shadow cast by the flipping sheet onto the underlying sheet.
+ * Retracting cast shadow projected by the upper flipping sheet onto the underlying sheet.
+ * Pulls smoothly upward (scaleY 1 -> 0.08) as the top page peels off, and sweeps downward on return.
  */
 const underShadowVariants: Variants = {
   enter: (dir: number) => ({
-    opacity: dir >= 0 ? 1 : 0,
+    opacity: dir >= 0 ? 0.95 : 0,
+    scaleY: dir >= 0 ? 1 : 0.12,
   }),
   center: {
     opacity: 0,
-    transition: { duration: 0.48, ease: [0.22, 1, 0.36, 1] },
+    scaleY: 0.08,
+    transition: {
+      opacity: { duration: 0.52, ease: [0.22, 1, 0.36, 1] },
+      scaleY: { duration: 0.52, ease: [0.26, 0.9, 0.32, 1] },
+    },
   },
   exit: (dir: number) => ({
-    opacity: dir >= 0 ? 0 : 0.9,
-    transition: { duration: 0.46, ease: 'easeInOut' },
+    opacity: dir >= 0 ? 0 : 0.95,
+    scaleY: dir >= 0 ? 0.1 : 1,
+    transition: {
+      duration: 0.52,
+      ease: [0.28, 0.12, 0.25, 1],
+    },
   }),
 }
 
 /**
- * Dynamic lighting/fold shade across the flipping top page itself as it angles up over the rings.
+ * Dynamic paper-bend lighting on the active flipping sheet:
+ * deepens softly as the page rises edge-on toward 90°.
  */
 const foldShadeVariants: Variants = {
   enter: (dir: number) => ({
-    opacity: dir >= 0 ? 0 : 0.85,
+    opacity: dir >= 0 ? 0 : 0.92,
   }),
   center: {
     opacity: 0,
-    transition: { duration: 0.48, ease: [0.22, 1, 0.36, 1] },
+    transition: { duration: 0.54, ease: [0.22, 1, 0.36, 1] },
   },
   exit: (dir: number) => ({
-    opacity: dir >= 0 ? 1 : 0,
-    transition: { duration: 0.42, ease: 'easeIn' },
+    opacity: dir >= 0 ? [0, 0.28, 1] : 0,
+    transition: { duration: 0.44, times: [0, 0.35, 1], ease: 'easeIn' },
   }),
+}
+
+/**
+ * Subtle satin-paper specular light sweep gliding vertically across the cardstock during the bend.
+ */
+const paperSheenVariants: Variants = {
+  enter: (dir: number) => ({
+    opacity: dir >= 0 ? 0 : 0.75,
+    y: dir >= 0 ? '80%' : '-30%',
+  }),
+  center: {
+    opacity: 0,
+    y: '95%',
+    transition: { duration: 0.56, ease: [0.22, 1, 0.36, 1] },
+  },
+  exit: (dir: number) =>
+    dir >= 0
+      ? {
+          opacity: [0, 0.85, 0],
+          y: ['80%', '10%', '-45%'],
+          transition: { duration: 0.44, times: [0, 0.45, 1], ease: 'easeOut' },
+        }
+      : { opacity: 0 },
 }
 
 /**
@@ -205,6 +260,8 @@ export function SpiralCalendar({
   isCurrentRealMonth,
 }: SpiralCalendarProps) {
   const cardRef = useRef<HTMLDivElement>(null)
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
+  const prefersReducedMotion = useReducedMotion()
   const t = COPY[language]
   const monthNames = getMonthNames(language)
   const weekdays = getWeekdayLabels(language, weekStartsOnMonday)
@@ -278,6 +335,23 @@ export function SpiralCalendar({
   const activeOccurrences = activePopover ? occurrencesByDate.get(activePopover.dateKey) ?? [] : []
   const monthKey = `${year}-${month}`
 
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (activePopover || e.touches.length !== 1) return
+    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+  }
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current
+    touchStartRef.current = null
+    if (!start || activePopover || e.changedTouches.length !== 1) return
+    const dx = e.changedTouches[0].clientX - start.x
+    const dy = e.changedTouches[0].clientY - start.y
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+      if (dx < 0) onNextMonth()
+      else onPrevMonth()
+    }
+  }
+
   return (
     <div className={`relative mx-auto w-full pt-3 pb-2 ${activePopover ? 'z-40' : 'z-20'}`}>
       {/* Outer desk calendar pad wrapper (static base + stacked bottom sheets + popover coordinate frame) */}
@@ -286,6 +360,8 @@ export function SpiralCalendar({
         onClick={() => {
           if (activePopover) onSelectPopover(null)
         }}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
         className="calendar-pad-wrapper relative select-none"
       >
         {/* Fixed metallic spiral binder wires anchored at the top hinge (always stay above flipping pages!) */}
@@ -300,8 +376,8 @@ export function SpiralCalendar({
           ))}
         </div>
 
-        {/* Fixed month navigation chevrons so rapid clicks flip multiple pages effortlessly */}
-        <div className="absolute top-[22px] right-4 z-[38] flex items-center gap-1">
+        {/* Fixed month navigation chevrons aligned crisply with the month heading */}
+        <div className="absolute top-[24px] right-4 z-[38] flex items-center gap-0.5">
           <button
             type="button"
             onClick={(e) => {
@@ -310,9 +386,9 @@ export function SpiralCalendar({
               onPrevMonth()
             }}
             aria-label="Previous month"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[#71717A] transition-colors hover:bg-black/[0.045] hover:text-[#141416] active:scale-90 cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[#71717A] transition-all hover:bg-black/[0.05] hover:text-[#141416] active:scale-85 cursor-pointer"
           >
-            <ChevronLeft className="h-[18px] w-[18px]" strokeWidth={2.1} />
+            <ChevronLeft className="h-[18px] w-[18px]" strokeWidth={2.15} />
           </button>
           <button
             type="button"
@@ -322,9 +398,9 @@ export function SpiralCalendar({
               onNextMonth()
             }}
             aria-label="Next month"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[#71717A] transition-colors hover:bg-black/[0.045] hover:text-[#141416] active:scale-90 cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[#71717A] transition-all hover:bg-black/[0.05] hover:text-[#141416] active:scale-85 cursor-pointer"
           >
-            <ChevronRight className="h-[18px] w-[18px]" strokeWidth={2.1} />
+            <ChevronRight className="h-[18px] w-[18px]" strokeWidth={2.15} />
           </button>
         </div>
 
@@ -334,78 +410,102 @@ export function SpiralCalendar({
             <motion.div
               key={monthKey}
               custom={direction}
-              variants={sheetVariants}
+              variants={prefersReducedMotion ? reducedSheetVariants : sheetVariants}
               initial="enter"
               animate="center"
               exit="exit"
-              style={{ transformOrigin: '50% 9px' }}
+              style={{ transformOrigin: '50% 13px' }}
               className="calendar-paper-sheet w-full"
             >
-              {/* Matte blank underside of the paper visible cleanly once the sheet passes 90° over the rings */}
-              <motion.div
-                custom={direction}
-                variants={backFaceVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                className="calendar-sheet-back"
-                aria-hidden="true"
-              >
-                <div className="absolute inset-x-4 bottom-0 flex items-end justify-between px-1 pb-[7px]">
-                  {SPIRAL_RINGS.map((ring) => (
-                    <div key={ring} className="spiral-hole opacity-60" />
-                  ))}
-                </div>
-              </motion.div>
+              {/* Matte blank underside of the cardstock visible cleanly once the sheet passes 90° over the rings */}
+              {!prefersReducedMotion ? (
+                <motion.div
+                  custom={direction}
+                  variants={backFaceVariants}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  className="calendar-sheet-back"
+                  aria-hidden="true"
+                >
+                  <div className="absolute inset-x-4 bottom-0 flex items-end justify-between px-1 pb-[8px]">
+                    {SPIRAL_RINGS.map((ring) => (
+                      <div key={ring} className="spiral-hole opacity-65" />
+                    ))}
+                  </div>
+                </motion.div>
+              ) : null}
 
               {/* Printed front face of the paper sheet */}
               <motion.div
                 custom={direction}
-                variants={frontFaceVariants}
+                variants={prefersReducedMotion ? undefined : frontFaceVariants}
                 initial="enter"
                 animate="center"
                 exit="exit"
-                className="calendar-sheet-front px-4 pt-[26px] pb-4"
+                className="calendar-sheet-front overflow-hidden px-4 pt-[27px] pb-4"
               >
-                {/* Punch holes punched directly into this paper sheet */}
+                {/* Punch holes punched directly into this paper sheet (centered exactly on the 13px hinge) */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-4 top-[7px] flex items-start justify-between px-1"
+                  className="pointer-events-none absolute inset-x-4 top-[8px] flex items-start justify-between px-1"
                 >
                   {SPIRAL_RINGS.map((ring) => (
                     <div key={ring} className="spiral-hole" />
                   ))}
                 </div>
 
-                {/* Realistic shadow cast by an upper flipping page onto this underlying sheet */}
-                <motion.div
-                  aria-hidden="true"
-                  custom={direction}
-                  variants={underShadowVariants}
-                  initial="enter"
-                  animate="center"
-                  exit="exit"
-                  className="pointer-events-none absolute inset-0 z-[25] rounded-[26px]"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, rgba(15,15,20,0.16) 0%, rgba(15,15,20,0.05) 38%, rgba(15,15,20,0) 78%)',
-                  }}
-                />
+                {/* Retracting cast shadow projected by an upper flipping sheet onto this underlying page */}
+                {!prefersReducedMotion ? (
+                  <motion.div
+                    aria-hidden="true"
+                    custom={direction}
+                    variants={underShadowVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    style={{
+                      transformOrigin: '50% 0%',
+                      background:
+                        'linear-gradient(180deg, rgba(16,16,24,0.2) 0%, rgba(16,16,24,0.11) 42%, rgba(16,16,24,0.03) 76%, rgba(16,16,24,0) 100%)',
+                    }}
+                    className="pointer-events-none absolute inset-0 z-[24] rounded-[26px]"
+                  />
+                ) : null}
 
-                {/* Realistic fold lighting/shading on the flipping sheet as it tilts toward the viewer & up */}
-                <motion.div
-                  aria-hidden="true"
-                  custom={direction}
-                  variants={foldShadeVariants}
-                  initial="enter"
-                  animate="center"
-                  exit="exit"
-                  className="pointer-events-none absolute inset-0 z-[25] rounded-[26px]"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(20,20,28,0.04) 45%, rgba(20,20,28,0.18) 100%)',
-                  }}
-                />
+                {/* Satin-paper specular light sweep gliding across the page as it lifts */}
+                {!prefersReducedMotion ? (
+                  <motion.div
+                    aria-hidden="true"
+                    custom={direction}
+                    variants={paperSheenVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.58) 48%, rgba(255,255,255,0) 100%)',
+                    }}
+                    className="pointer-events-none absolute inset-x-0 top-0 z-[25] h-[55%]"
+                  />
+                ) : null}
+
+                {/* Realistic fold shading across the flipping sheet as it tilts edge-on toward 90° */}
+                {!prefersReducedMotion ? (
+                  <motion.div
+                    aria-hidden="true"
+                    custom={direction}
+                    variants={foldShadeVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(20,20,30,0.04) 44%, rgba(18,18,28,0.19) 100%)',
+                    }}
+                    className="pointer-events-none absolute inset-0 z-[26] rounded-[26px]"
+                  />
+                ) : null}
 
                 {/* Subtle dim veil when DayPopover is open */}
                 {activePopover ? (
@@ -449,8 +549,12 @@ export function SpiralCalendar({
                   ))}
                 </div>
 
-                {/* Calendar Days Grid */}
-                <div className="grid grid-cols-7 gap-y-1">
+                {/* Calendar Days Grid — locked 252px height across both 5-row and 6-row months so the paper stack never shifts or detaches */}
+                <div
+                  className={`grid h-[252px] grid-cols-7 ${
+                    gridCells.length > 35 ? 'grid-rows-6' : 'grid-rows-5'
+                  }`}
+                >
                   {gridCells.map((cell) => {
                     const cellOccs = cell.inCurrentMonth
                       ? occurrencesByDate.get(cell.dateKey) ?? []
@@ -464,7 +568,7 @@ export function SpiralCalendar({
                     return (
                       <div
                         key={cell.dateKey}
-                        className={`flex h-[46px] items-center justify-center transition-opacity duration-200 ${
+                        className={`flex items-center justify-center transition-opacity duration-200 ${
                           isDimmed ? 'opacity-35' : 'opacity-100'
                         }`}
                       >
