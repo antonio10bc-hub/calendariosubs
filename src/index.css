@@ -90,20 +90,19 @@
 
 .calendar-paper-sheet {
   position: relative;
-  background: #ffffff;
   border-radius: 26px;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.03),
-    0 10px 26px -6px rgba(0, 0, 0, 0.065),
-    0 0 0 1px rgba(0, 0, 0, 0.038);
   transform-style: preserve-3d;
-  will-change: transform, opacity;
+  will-change: transform;
 }
 
 .calendar-sheet-front {
   position: relative;
   border-radius: 26px;
   background: #ffffff;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.03),
+    0 10px 26px -6px rgba(0, 0, 0, 0.065),
+    0 0 0 1px rgba(0, 0, 0, 0.038);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
@@ -112,9 +111,10 @@
   position: absolute;
   inset: 0;
   border-radius: 26px;
-  background: linear-gradient(180deg, #f3f3f6 0%, #fafafc 45%, #efeff3 100%);
+  background: linear-gradient(180deg, #ececf0 0%, #f7f7fa 45%, #e8e8ee 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 12px 28px -8px rgba(0, 0, 0, 0.12),
     0 0 0 1px rgba(0, 0, 0, 0.05);
   transform: rotateX(180deg);
   backface-visibility: hidden;

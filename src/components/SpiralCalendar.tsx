@@ -42,54 +42,77 @@ const sheetVariants: Variants = {
           rotateX: 0,
           y: 0,
           scale: 0.992,
-          opacity: 1,
           zIndex: 10,
         }
       : {
-          rotateX: 112,
+          rotateX: 126,
           y: -8,
           scale: 0.985,
-          opacity: 0,
           zIndex: 25,
         },
   center: {
     rotateX: 0,
     y: 0,
     scale: 1,
-    opacity: 1,
     zIndex: 15,
     transition: {
       rotateX: { duration: 0.56, ease: [0.22, 0.92, 0.28, 1] },
       y: { duration: 0.52, ease: [0.22, 0.92, 0.28, 1] },
       scale: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
-      opacity: { duration: 0.2, ease: 'easeOut' },
     },
   },
   exit: (dir: number) =>
     dir >= 0
       ? {
-          rotateX: 118,
+          rotateX: 128,
           y: -8,
           scale: 0.985,
-          opacity: [1, 1, 0.96, 0],
           zIndex: 25,
           transition: {
-            rotateX: { duration: 0.54, ease: [0.34, 0.04, 0.24, 1] },
-            y: { duration: 0.54, ease: [0.34, 0.04, 0.24, 1] },
+            rotateX: { duration: 0.54, ease: [0.32, 0.04, 0.22, 1] },
+            y: { duration: 0.54, ease: [0.32, 0.04, 0.22, 1] },
             scale: { duration: 0.54, ease: 'easeInOut' },
-            opacity: { duration: 0.54, times: [0, 0.62, 0.84, 1], ease: 'easeIn' },
           },
         }
       : {
           rotateX: 0,
           y: 0,
           scale: 0.992,
-          opacity: [1, 1, 0],
           zIndex: 10,
           transition: {
-            duration: 0.5,
-            opacity: { duration: 0.52, times: [0, 0.85, 1] },
+            duration: 0.52,
           },
+        },
+}
+
+/**
+ * Animates the blank matte paper underside smoothly out as it finishes swinging
+ * past 105° over the top spiral rings (applied on the child face so the parent's
+ * preserve-3d + backface-visibility are NEVER flattened by opacity < 1!).
+ */
+const backFaceVariants: Variants = {
+  enter: (dir: number) => ({
+    opacity: dir >= 0 ? 1 : 0,
+  }),
+  center: {
+    opacity: 1,
+    transition: { duration: 0.22, ease: 'easeOut' },
+  },
+  exit: (dir: number) => ({
+    opacity: dir >= 0 ? [1, 1, 0] : 0,
+    transition: { duration: 0.54, times: [0, 0.72, 1], ease: 'easeIn' },
+  }),
+}
+
+const frontFaceVariants: Variants = {
+  enter: { opacity: 1 },
+  center: { opacity: 1 },
+  exit: (dir: number) =>
+    dir >= 0
+      ? { opacity: 1 }
+      : {
+          opacity: [1, 1, 0],
+          transition: { duration: 0.52, times: [0, 0.85, 1] },
         },
 }
 
@@ -318,17 +341,32 @@ export function SpiralCalendar({
               style={{ transformOrigin: '50% 9px' }}
               className="calendar-paper-sheet w-full"
             >
-              {/* Subtle matte underside of the paper visible briefly as the sheet swings past 90° over the rings */}
-              <div className="calendar-sheet-back" aria-hidden="true">
+              {/* Matte blank underside of the paper visible cleanly once the sheet passes 90° over the rings */}
+              <motion.div
+                custom={direction}
+                variants={backFaceVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                className="calendar-sheet-back"
+                aria-hidden="true"
+              >
                 <div className="absolute inset-x-4 top-0 flex items-start justify-between px-1 pt-[7px]">
                   {SPIRAL_RINGS.map((ring) => (
                     <div key={ring} className="spiral-hole opacity-70" />
                   ))}
                 </div>
-              </div>
+              </motion.div>
 
               {/* Printed front face of the paper sheet */}
-              <div className="calendar-sheet-front px-4 pt-[26px] pb-4">
+              <motion.div
+                custom={direction}
+                variants={frontFaceVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                className="calendar-sheet-front px-4 pt-[26px] pb-4"
+              >
                 {/* Punch holes punched directly into this paper sheet */}
                 <div
                   aria-hidden="true"
@@ -516,7 +554,7 @@ export function SpiralCalendar({
                     )
                   })}
                 </div>
-              </div>
+              </motion.div>
             </motion.div>
           </AnimatePresence>
         </div>
