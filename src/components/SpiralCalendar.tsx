@@ -351,9 +351,9 @@ export function SpiralCalendar({
                 className="calendar-sheet-back"
                 aria-hidden="true"
               >
-                <div className="absolute inset-x-4 top-0 flex items-start justify-between px-1 pt-[7px]">
+                <div className="absolute inset-x-4 bottom-0 flex items-end justify-between px-1 pb-[7px]">
                   {SPIRAL_RINGS.map((ring) => (
-                    <div key={ring} className="spiral-hole opacity-70" />
+                    <div key={ring} className="spiral-hole opacity-60" />
                   ))}
                 </div>
               </motion.div>
