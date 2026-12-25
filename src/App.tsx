@@ -213,7 +213,7 @@ export function App() {
         .catch(() =>
           setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error')
         )
-    }, 450)
+    }, 150)
 
     return () => window.clearTimeout(timer)
   }, [subscriptions, settings, syncId])
@@ -541,9 +541,37 @@ export function App() {
           syncId={syncId}
           syncStatus={syncStatus}
           onUpdateSettings={handleUpdateSettings}
-          onImportSubscriptions={(imported) => setSubscriptions(imported)}
-          onResetDemo={() => setSubscriptions(createDefaultSubscriptions(new Date()))}
-          onClearAll={() => setSubscriptions([])}
+          onImportSubscriptions={(imported) => {
+            setSubscriptions(imported)
+            const ts = Date.now()
+            localUpdatedAtRef.current = ts
+            saveLocalUpdatedAt(ts)
+            setSyncStatus('syncing')
+            void pushCloudVault(syncId, imported, latestSettingsRef.current, ts)
+              .then(() => setSyncStatus('synced'))
+              .catch(() => setSyncStatus('error'))
+          }}
+          onResetDemo={() => {
+            const demo = createDefaultSubscriptions(new Date())
+            setSubscriptions(demo)
+            const ts = Date.now()
+            localUpdatedAtRef.current = ts
+            saveLocalUpdatedAt(ts)
+            setSyncStatus('syncing')
+            void pushCloudVault(syncId, demo, latestSettingsRef.current, ts)
+              .then(() => setSyncStatus('synced'))
+              .catch(() => setSyncStatus('error'))
+          }}
+          onClearAll={() => {
+            setSubscriptions([])
+            const ts = Date.now()
+            localUpdatedAtRef.current = ts
+            saveLocalUpdatedAt(ts)
+            setSyncStatus('syncing')
+            void pushCloudVault(syncId, [], latestSettingsRef.current, ts)
+              .then(() => setSyncStatus('synced'))
+              .catch(() => setSyncStatus('error'))
+          }}
           onOpenScriptable={() => setScriptableOpen(true)}
           onForceSync={() => syncFromCloud(syncId, false)}
           onConnectSyncCode={handleConnectSyncCode}

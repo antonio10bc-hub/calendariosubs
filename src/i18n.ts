@@ -203,7 +203,9 @@ export const COPY = {
       title: 'Widget iOS (Scriptable)',
       subtitle: 'Pon Calendario Subs en tu pantalla de inicio',
       autoSyncBadge: 'Auto-sincronización activa',
-      autoSyncDesc: 'El widget actualiza tus cambios automáticamente desde la nube (con caché offline). Solo tienes que copiarlo una vez.',
+      autoSyncDesc: 'El widget descarga tus cambios desde la nube (sin caché antigua) cada ~15 min y guarda copia offline.',
+      refreshHint: 'iOS refresca widgets en segundo plano cada ~15–30 min. Para actualizarlo al instante, abre Scriptable y pulsa ▶.',
+      testJsonLink: 'Comprobar JSON en la nube',
       previewCaption: 'Vista previa — el widget se sincronizará solo con tu nube',
       sizeLabel: 'Tamaño de vista previa',
       sizes: {
@@ -358,7 +360,9 @@ export const COPY = {
       title: 'iOS Widget (Scriptable)',
       subtitle: 'Add Calendario Subs to your iPhone Home Screen',
       autoSyncBadge: 'Auto-sync enabled',
-      autoSyncDesc: 'The widget fetches your changes automatically from the cloud (with offline cache). Copy it once and forget it.',
+      autoSyncDesc: 'The widget fetches fresh data from the cloud (cache-busted) every ~15 min and caches offline.',
+      refreshHint: 'iOS refreshes Home Screen widgets every ~15–30 min in the background. Open Scriptable and tap ▶ to refresh immediately.',
+      testJsonLink: 'Check live cloud JSON',
       previewCaption: 'Live preview — widget stays automatically synced with your cloud',
       sizeLabel: 'Preview size',
       sizes: {

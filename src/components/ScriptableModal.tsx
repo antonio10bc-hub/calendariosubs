@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, Cloud, Code2, Copy, Download, Smartphone, X } from 'lucide-react'
+import { Check, Cloud, Code2, Copy, Download, ExternalLink, Smartphone, X } from 'lucide-react'
 import type { AppSettings, RenewalOccurrence, Subscription } from '../types'
 import { COPY, formatMoney, getMonthNames, getShortMonthNames, getWeekdayLabels } from '../i18n'
 import { buildCalendarGrid } from '../utils/billing'
@@ -105,7 +105,7 @@ export function ScriptableModal({
   }, [year, month, settings.weekStartsOnMonday, occurrences])
 
   const handleCopy = async () => {
-    void onEnsureSynced()
+    await onEnsureSynced()
     try {
       await navigator.clipboard.writeText(scriptCode)
       setCopied(true)
@@ -197,6 +197,20 @@ export function ScriptableModal({
                   <p className="mt-0.5 text-[11.5px] leading-snug text-emerald-900/80">
                     {t.scriptable.autoSyncDesc}
                   </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <code className="rounded bg-emerald-100/90 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-900">
+                      {syncId}
+                    </code>
+                    <a
+                      href={syncUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
+                    >
+                      <span>{t.scriptable.testJsonLink}</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
                 </div>
               </div>
 
@@ -605,6 +619,9 @@ export function ScriptableModal({
                     </li>
                   ))}
                 </ol>
+                <p className="mt-3 rounded-xl bg-[#F5F5F7] px-3 py-2 text-[11.5px] leading-relaxed text-[#63636A]">
+                  {t.scriptable.refreshHint}
+                </p>
               </div>
 
               {/* Collapsible Code Preview */}

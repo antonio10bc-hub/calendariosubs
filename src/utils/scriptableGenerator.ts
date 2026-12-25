@@ -75,8 +75,13 @@ async function loadSyncedData() {
 
   if (CONFIG.syncUrl) {
     try {
-      const req = new Request(CONFIG.syncUrl);
-      req.timeoutInterval = 8;
+      const sep = CONFIG.syncUrl.includes('?') ? '&' : '?';
+      const req = new Request(CONFIG.syncUrl + sep + '_t=' + Date.now());
+      req.timeoutInterval = 10;
+      req.headers = {
+        'Cache-Control': 'no-cache, no-store',
+        'Pragma': 'no-cache',
+      };
       const remote = await req.loadJSON();
       if (remote && Array.isArray(remote.subscriptions)) {
         if (fm && cachePath) {
@@ -552,11 +557,14 @@ function renderLarge() {
   ctx.setFont(Font.mediumSystemFont(14));
   ctx.drawTextInRect(String(YEAR), new Rect(cardX + 14 + yearOffset, cardY + 17, 50, 18));
 
-  // Punto verde discreto si los datos vienen sincronizados en vivo desde la nube
-  if (LIVE.synced) {
-    ctx.setFillColor(PALETTE.green);
-    ctx.fillEllipse(new Rect(cardX + cardW - 20, cardY + 21, 5.5, 5.5));
-  }
+  // Indicador discreto de hora de sincronización (verde = nube en vivo, gris = caché/offline)
+  const hhmm = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+  ctx.setFillColor(LIVE.synced ? PALETTE.green : PALETTE.inkMuted);
+  ctx.fillEllipse(new Rect(cardX + cardW - 44, cardY + 21.5, 5, 5));
+  ctx.setTextColor(PALETTE.inkSecondary);
+  ctx.setFont(Font.mediumSystemFont(8.5));
+  ctx.setTextAlignedRight();
+  ctx.drawTextInRect(hhmm, new Rect(cardX + cardW - 38, cardY + 19, 26, 11));
 
   const gridX = cardX + 12;
   const gridW = cardW - 24;
@@ -841,7 +849,7 @@ const widget = new ListWidget();
 widget.setPadding(0, 0, 0, 0);
 widget.backgroundImage =
   family === 'small' ? renderSmall() : family === 'medium' ? renderMedium() : renderLarge();
-widget.refreshAfterDate = new Date(Date.now() + 1000 * 60 * 60 * 2);
+widget.refreshAfterDate = new Date(Date.now() + 1000 * 60 * 15);
 if (CONFIG.appUrl) {
   widget.url = CONFIG.appUrl;
 }

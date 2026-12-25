@@ -114,9 +114,9 @@ export function saveLocalUpdatedAt(ts: number): void {
 }
 
 export async function pullCloudVault(syncId: string): Promise<CloudVaultPayload | null> {
-  const res = await fetch(`/api/sync?id=${encodeURIComponent(syncId)}`, {
+  const res = await fetch(`/api/sync?id=${encodeURIComponent(syncId)}&_t=${Date.now()}`, {
     method: 'GET',
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
     cache: 'no-store',
   })
 
@@ -140,6 +140,7 @@ export async function pushCloudVault(
   const res = await fetch(`/api/sync?id=${encodeURIComponent(syncId)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
+    keepalive: true,
     body: JSON.stringify({
       version: 1,
       updatedAt,
