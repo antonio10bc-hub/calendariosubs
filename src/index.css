@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-app: #f5f5f7;
+    --bg-desktop: #ececef;
+    --surface: #ffffff;
+    --ink-primary: #141416;
+    --ink-secondary: #86868b;
+    --ink-muted: #c2c2c8;
+    --accent-green: #22c55e;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background-color: var(--bg-app);
+    color: var(--ink-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior-y: none;
+  }
+
+  @media (min-width: 540px) {
+    html,
+    body {
+      background-color: var(--bg-desktop);
+    }
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Spiral Desk Calendar Hardware Styling */
+.calendar-paper-shell {
+  position: relative;
+  background: #ffffff;
+  border-radius: 26px;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.03),
+    0 10px 26px -6px rgba(0, 0, 0, 0.065),
+    0 0 0 1px rgba(0, 0, 0, 0.035);
+}
+
+/* Layered paper pages beneath the calendar card (just like the Rema desk pad!) */
+.calendar-paper-shell::before,
+.calendar-paper-shell::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  border-bottom-left-radius: 24px;
+  border-bottom-right-radius: 24px;
+}
+
+.calendar-paper-shell::before {
+  bottom: -4px;
+  width: calc(100% - 14px);
+  height: 18px;
+  background: #fcfcfd;
+  box-shadow:
+    0 2px 5px rgba(0, 0, 0, 0.045),
+    0 0 0 1px rgba(0, 0, 0, 0.03);
+  z-index: -1;
+}
+
+.calendar-paper-shell::after {
+  bottom: -7.5px;
+  width: calc(100% - 28px);
+  height: 14px;
+  background: #f8f8fa;
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.045),
+    0 0 0 1px rgba(0, 0, 0, 0.028);
+  z-index: -2;
+}
+
+/* Individual metallic binder ring */
+.spiral-hole {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 50% 60%, #a5a5ad 0%, #c8c8cf 55%, #e5e5ea 100%);
+  box-shadow:
+    inset 0 1.5px 2.5px rgba(0, 0, 0, 0.32),
+    0 0.5px 0 rgba(255, 255, 255, 0.9);
+}
+
+.spiral-wire {
+  width: 5.5px;
+  height: 23px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    #8c8c94 0%,
+    #d4d4dc 28%,
+    #ffffff 50%,
+    #c6c6ce 76%,
+    #7e7e86 100%
+  );
+  box-shadow:
+    0 3px 4px rgba(0, 0, 0, 0.16),
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.95),
+    inset 0 -2px 2.5px rgba(0, 0, 0, 0.25);
+}
+
+/* Custom subtle scrollbars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.safe-pb {
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+.safe-pt {
+  padding-top: max(12px, env(safe-area-inset-top));
+}

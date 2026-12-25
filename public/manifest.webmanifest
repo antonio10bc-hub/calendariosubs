@@ -1,0 +1,18 @@
+{
+  "name": "Rema — Suscripciones",
+  "short_name": "Rema",
+  "description": "Control visual de suscripciones con calendario táctil e inteligente",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F5F7",
+  "theme_color": "#F5F5F7",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
