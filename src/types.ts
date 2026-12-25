@@ -32,8 +32,6 @@ export type BrandKey =
 
 export type Language = 'es' | 'en'
 export type CurrencyCode = 'EUR' | 'USD' | 'GBP' | 'MXN'
-export type SortMode = 'date' | 'price-desc' | 'price-asc' | 'name'
-export type HeroDisplayMode = 'remaining' | 'total' | 'annual'
 
 export interface Subscription {
   id: string

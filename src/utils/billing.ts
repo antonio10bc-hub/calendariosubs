@@ -91,23 +91,12 @@ export function getMonthOccurrences(
   return results
 }
 
-export function getAnnualProjection(subscriptions: Subscription[]): number {
+/** Sum of every active renewal falling inside the calendar year. */
+export function getYearTotal(subscriptions: Subscription[], year: number): number {
   let total = 0
-  for (const sub of subscriptions) {
-    if (!sub.active) continue
-    switch (sub.cycle) {
-      case 'monthly':
-        total += sub.price * 12
-        break
-      case 'yearly':
-        total += sub.price
-        break
-      case 'quarterly':
-        total += sub.price * 4
-        break
-      case 'weekly':
-        total += sub.price * 52
-        break
+  for (let month = 0; month < 12; month++) {
+    for (const occ of getMonthOccurrences(subscriptions, year, month)) {
+      total += occ.subscription.price
     }
   }
   return total

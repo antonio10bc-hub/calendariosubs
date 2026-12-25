@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, Info, LayoutGrid, RefreshCw, SlidersHorizontal } from 'lucide-react'
-import type { AppSettings, HeroDisplayMode, SortMode, Subscription } from './types'
+import { Check, SlidersHorizontal } from 'lucide-react'
+import type { AppSettings, Subscription } from './types'
 import { COPY, formatMoney, getMonthNames } from './i18n'
 import { createDefaultSubscriptions } from './data/defaults'
-import { getAnnualProjection, getMonthOccurrences } from './utils/billing'
+import { getMonthOccurrences, getYearTotal } from './utils/billing'
 import {
   consumeSyncIdFromUrl,
   loadLocalDirty,
@@ -19,7 +19,7 @@ import {
 } from './utils/cloudSync'
 import { SpiralCalendar } from './components/SpiralCalendar'
 import type { PopoverAnchor } from './components/DayPopover'
-import { UpcomingSection } from './components/UpcomingSection'
+import { SubscriptionsSection } from './components/SubscriptionsSection'
 import { SubscriptionModal } from './components/SubscriptionModal'
 import { InsightsModal } from './components/InsightsModal'
 import { SettingsModal } from './components/SettingsModal'
@@ -59,8 +59,6 @@ function loadInitialSettings(): AppSettings {
   }
   return DEFAULT_SETTINGS
 }
-
-const HERO_MODES: HeroDisplayMode[] = ['remaining', 'total', 'annual']
 
 export function App() {
   const initialSyncRef = useRef<{ syncId: string; fromUrl: boolean } | null>(null)
@@ -119,8 +117,6 @@ export function App() {
   const [monthDirection, setMonthDirection] = useState(0)
 
   const [activePopover, setActivePopover] = useState<PopoverAnchor | null>(null)
-  const [sortMode, setSortMode] = useState<SortMode>('date')
-  const [heroMode, setHeroMode] = useState<HeroDisplayMode>('remaining')
 
   // Modals
   const [subModalOpen, setSubModalOpen] = useState(false)
@@ -364,33 +360,12 @@ export function App() {
     [subscriptions]
   )
 
-  const { remainingAmount, monthTotalAmount, annualAmount } = useMemo(() => {
-    let remaining = 0
-    let monthTotal = 0
-    for (const occ of monthOccurrences) {
-      monthTotal += occ.subscription.price
-      if (!occ.isPaid) remaining += occ.subscription.price
-    }
-    return {
-      remainingAmount: remaining,
-      monthTotalAmount: monthTotal,
-      annualAmount: getAnnualProjection(subscriptions),
-    }
-  }, [monthOccurrences, subscriptions])
-
-  const heroValue =
-    heroMode === 'remaining'
-      ? remainingAmount
-      : heroMode === 'total'
-        ? monthTotalAmount
-        : annualAmount
-
-  const heroLabel =
-    heroMode === 'remaining'
-      ? t.remainingThisMonth
-      : heroMode === 'total'
-        ? t.totalThisMonth
-        : t.estimatedAnnual
+  const monthTotal = useMemo(
+    () => monthOccurrences.reduce((sum, occ) => sum + occ.subscription.price, 0),
+    [monthOccurrences]
+  )
+  const yearTotal = useMemo(() => getYearTotal(subscriptions, viewYear), [subscriptions, viewYear])
+  const money = (amount: number) => formatMoney(amount, settings.currency, settings.language)
 
   const isCurrentRealMonth = viewYear === today.getFullYear() && viewMonth === today.getMonth()
 
@@ -528,13 +503,6 @@ export function App() {
     [pushNow]
   )
 
-  const handleCycleHeroMode = () => {
-    setHeroMode((prev) => {
-      const idx = HERO_MODES.indexOf(prev)
-      return HERO_MODES[(idx + 1) % HERO_MODES.length]
-    })
-  }
-
   return (
     <div className="flex min-h-[100dvh] w-full justify-center sm:py-6">
       {/* Main mobile-first app surface */}
@@ -554,100 +522,57 @@ export function App() {
           ) : null}
         </AnimatePresence>
 
-        {/* Minimal iOS Top Navigation Bar */}
-        <header className="relative z-20 flex h-12 items-center justify-between">
-          <div className="flex w-[76px] items-center justify-start gap-0.5">
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label={t.settings.title}
-              title={t.settings.title}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-[#71717A] transition-colors hover:bg-black/[0.045] hover:text-[#141416] active:scale-90 cursor-pointer"
-            >
-              <SlidersHorizontal className="h-[19px] w-[19px]" strokeWidth={1.9} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleManualSync()}
-              disabled={syncStatus === 'syncing'}
-              aria-label={t.settings.syncNow}
-              title={t.settings.syncNow}
-              className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#71717A] transition-colors hover:bg-black/[0.045] hover:text-[#141416] active:scale-90 disabled:opacity-70 cursor-pointer"
-            >
-              <RefreshCw
-                className={`h-[17.5px] w-[17.5px] ${syncStatus === 'syncing' ? 'animate-spin text-[#141416]' : ''}`}
-                strokeWidth={1.95}
-              />
-              <span
-                aria-hidden="true"
-                className={`absolute top-[7px] right-[7px] h-[6px] w-[6px] rounded-full ring-[1.5px] ring-[#F5F5F7] ${
-                  syncStatus === 'synced'
-                    ? 'bg-[#22C55E]'
-                    : syncStatus === 'syncing'
-                      ? 'animate-pulse bg-amber-500'
-                      : syncStatus === 'error'
-                        ? 'bg-red-500'
-                        : 'bg-[#A1A1AA]'
-                }`}
-              />
-            </button>
-          </div>
-
-          <h1 className="text-[16.5px] font-semibold tracking-[-0.015em] text-[#141416]">
+        <header className="relative z-20 flex h-12 items-center justify-between pl-1">
+          <h1 className="text-[17px] font-semibold tracking-[-0.015em] text-[#141416]">
             {t.appTitle}
           </h1>
-
-          <div className="flex w-[76px] items-center justify-end gap-0.5">
-            <button
-              type="button"
-              onClick={() => setScriptableOpen(true)}
-              aria-label={t.scriptable.title}
-              title={t.scriptable.title}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-[#71717A] transition-colors hover:bg-black/[0.045] hover:text-[#141416] active:scale-90 cursor-pointer"
-            >
-              <LayoutGrid className="h-[18.5px] w-[18.5px]" strokeWidth={1.85} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setInsightsOpen(true)}
-              aria-label={t.insights.title}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-[#71717A] transition-colors hover:bg-black/[0.045] hover:text-[#141416] active:scale-90 cursor-pointer"
-            >
-              <Info className="h-[20px] w-[20px]" strokeWidth={1.85} />
-            </button>
-          </div>
-        </header>
-
-        {/* Hero Remaining / Total Figure */}
-        <section className="relative z-10 mt-3 mb-4 flex flex-col items-center text-center">
           <button
             type="button"
-            onClick={handleCycleHeroMode}
-            title={t.tapToCycleMetric}
-            className="group flex flex-col items-center rounded-2xl px-4 py-1 transition-transform active:scale-[0.97] cursor-pointer"
+            onClick={() => setSettingsOpen(true)}
+            aria-label={
+              syncStatus === 'error'
+                ? `${t.settings.title}. ${t.settings.syncStatus.error}`
+                : t.settings.title
+            }
+            title={t.settings.title}
+            className="relative flex h-11 w-11 items-center justify-center rounded-full text-[#52525B] transition-colors hover:bg-black/[0.045] hover:text-[#141416] active:scale-90 cursor-pointer"
           >
-            <div className="relative flex h-[48px] items-center justify-center">
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.div
-                  key={`${heroMode}-${heroValue.toFixed(2)}-${settings.currency}`}
-                  initial={{ opacity: 0, y: 5, scale: 0.985 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -5, scale: 0.985 }}
-                  transition={{ duration: 0.16, ease: 'easeOut' }}
-                  className="text-[44px] font-extrabold leading-[1.08] tracking-[-0.035em] text-[#141416] tabular-nums"
-                >
-                  {formatMoney(heroValue, settings.currency, settings.language)}
-                </motion.div>
-              </AnimatePresence>
-            </div>
-
-            <span className="mt-1.5 inline-flex items-center gap-1 text-[13.5px] font-medium text-[#86868B] transition-colors group-hover:text-[#52525B]">
-              {heroLabel}
-            </span>
+            <SlidersHorizontal className="h-5 w-5" strokeWidth={1.9} />
+            {syncStatus === 'error' ? (
+              <span
+                aria-hidden="true"
+                className="absolute top-2 right-2 h-2 w-2 rounded-full bg-red-500 ring-2 ring-[#F5F5F7]"
+              />
+            ) : null}
           </button>
-        </section>
+        </header>
+
+        {/* Spending summary: tap for the full breakdown */}
+        <button
+          type="button"
+          onClick={() => setInsightsOpen(true)}
+          className="relative z-10 mt-2 mb-4 w-full rounded-2xl py-1 text-center transition-transform active:scale-[0.98] cursor-pointer"
+        >
+          <span className="block text-[13.5px] font-medium text-[#6E6E73]">
+            {t.monthTotal(getMonthNames(settings.language)[viewMonth])}
+          </span>
+          <span className="block text-[46px] font-extrabold leading-[1.1] tracking-[-0.035em] text-[#141416] tabular-nums">
+            {money(monthTotal)}
+          </span>
+          <span className="mt-3 grid grid-cols-2 divide-x divide-black/10">
+            {[
+              { label: t.monthlyAverage, value: yearTotal / 12 },
+              { label: t.yearTotal(viewYear), value: yearTotal },
+            ].map(({ label, value }) => (
+              <span key={label} className="block min-w-0 px-2">
+                <span className="block text-[12.5px] font-medium text-[#6E6E73]">{label}</span>
+                <span className="block text-[24px] font-bold leading-tight tracking-[-0.03em] text-[#141416] tabular-nums">
+                  {money(value)}
+                </span>
+              </span>
+            ))}
+          </span>
+        </button>
 
         {/* Spiral Desk Calendar Widget + Connected Multi-Sub Popover */}
         <SpiralCalendar
@@ -669,17 +594,12 @@ export function App() {
           isCurrentRealMonth={isCurrentRealMonth}
         />
 
-        {/* Upcoming & Paid Subscriptions Section */}
-        <UpcomingSection
-          occurrences={monthOccurrences}
+        <SubscriptionsSection
           otherMonthsSubscriptions={otherMonthsSubscriptions}
           pausedSubscriptions={pausedSubscriptions}
-          sortMode={sortMode}
-          onChangeSortMode={setSortMode}
           currency={settings.currency}
           language={settings.language}
           onEditSubscription={handleEditSubscription}
-          onTogglePaid={handleTogglePaid}
           onJumpToMonth={handleJumpToMonth}
           onOpenAdd={() => handleOpenAdd(undefined, viewMonth)}
         />

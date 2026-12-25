@@ -10,7 +10,7 @@ import type {
 } from '../types'
 import { COPY, formatMoney, getMonthNames } from '../i18n'
 import { CATEGORY_COLORS } from '../data/presets'
-import { getAnnualProjection, getDaysInMonth } from '../utils/billing'
+import { getDaysInMonth, getYearTotal } from '../utils/billing'
 import { BrandIcon } from './BrandIcon'
 
 interface InsightsModalProps {
@@ -67,7 +67,7 @@ export function InsightsModal({
 
     const total = paid + remaining
     const paidPct = total > 0 ? Math.round((paid / total) * 100) : 0
-    const annual = getAnnualProjection(subscriptions)
+    const annual = getYearTotal(subscriptions, year)
     const activeCount = subscriptions.filter((s) => s.active).length
     const dailyAvg = total / getDaysInMonth(year, month)
 
